@@ -36,6 +36,7 @@ from custom_auth.services.recommendation_cache import (
     get_cached,
     set_cached,
 )
+from custom_auth.services.recommendation_present import present_movies
 from .tasks import create_movie_async, create_movie_fast
 from datetime import timedelta
 from django.contrib import messages
@@ -784,7 +785,7 @@ def movie_recommendations(request):
     # every request. The cache is busted when the user rates something.
     cached = get_cached(SCOPE_MOVIES, request.user.id, limit)
     if cached is not None:
-        return Response(cached)
+        return Response(present_movies(cached))
 
     recommender = MovieRecommender()
     recommendations = recommender.get_recommendations_for_user(request.user.id, limit)
@@ -803,7 +804,7 @@ def movie_recommendations(request):
             'collection': movie.collection.name if movie.collection else None
         })
 
-    return Response(set_cached(SCOPE_MOVIES, request.user.id, limit, data))
+    return Response(present_movies(set_cached(SCOPE_MOVIES, request.user.id, limit, data)))
 
 # Add this new view to check task status
 

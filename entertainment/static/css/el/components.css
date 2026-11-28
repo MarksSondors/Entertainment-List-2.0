@@ -896,7 +896,8 @@
   container-type: inline-size;
 }
 
-.el-cw-row {
+.el-cw-row,
+.el-card-row {
   --el-cw-w: clamp(84px, calc((100cqi - 24px) / 3.3), 160px);
   display: flex;
   gap: 8px;
@@ -908,7 +909,8 @@
   scrollbar-width: thin;
 }
 
-.el-cw-row > * {
+.el-cw-row > *,
+.el-card-row > * {
   flex: 0 0 auto;
   width: var(--el-cw-w);
   scroll-snap-align: start;
@@ -932,6 +934,68 @@
 }
 
 .el-cw-more b { font-size: 20px; line-height: 1; }
+
+/* ---------- Recommended For You (Discover) ----------
+   Tabs over the Continue Watching card row (.el-card-row is the same row, any window).
+   Under the title: line 1 the For-you chip (movies) or IMDb (TV); line 2 IMDb and the
+   year. A line is one 16px row; whatever doesn't fit wraps out of sight (the year goes
+   first), so nothing is cut mid-word. */
+
+.el-rec-body { padding: 6px; }
+.el-rec .el-tab-panel { container-type: inline-size; padding: 6px 4px 0; }
+
+.el-rec-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.el-rec-item > .el-card { flex: 1 1 auto; }
+
+.el-rec-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  height: 16px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--el-muted);
+}
+
+.el-rec-line .el-chip { line-height: 16px; }
+.el-rec-imdb b { font-weight: 700; color: var(--el-text); }
+
+.el-rec-add { min-height: 32px; padding: 0 4px; font-size: 12px; }
+.el-rec-add[aria-pressed="true"] { color: var(--el-success-text); }
+
+.el-rec-skeleton .el-card-pic,
+.el-rec-bar {
+  background: linear-gradient(90deg, var(--el-face-light) 25%, var(--el-well) 50%, var(--el-face-light) 75%);
+  background-size: 200% 100%;
+  animation: ca-shimmer 1.5s infinite;
+}
+.el-rec-bar { display: block; height: 12px; margin: 2px 0; }
+.el-rec-bar.is-short { width: 60%; }
+
+.el-rec-message {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 160px;
+  padding: 12px;
+  font-size: 13px;
+  text-align: center;
+}
+.el-card-row > .el-rec-message { width: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .el-rec-skeleton .el-card-pic,
+  .el-rec-bar { animation: none; }
+}
+
+@media (pointer: coarse) {
+  .el-rec-add { min-height: 40px; }
+}
 
 /* ---------- Tabs (Win98 property-sheet tabs) ----------
    <div class="el-tabs" role="tablist"> of <button class="el-tab" role="tab" aria-selected>,

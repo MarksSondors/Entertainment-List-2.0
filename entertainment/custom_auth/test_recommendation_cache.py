@@ -206,6 +206,60 @@ class RecommendationCacheTests(TestCase):
         self.assertEqual(g1.json(), g2.json())
         self.assertEqual(game_counter['built'], 1)
 
+    def test_cached_movie_rows_get_the_current_imdb_rating_and_a_small_poster(self):
+        """The Stremio warm task fills the web cache with /t/p/original/ posters and no
+        IMDb rating; both are added when the row is served, from the current DB value."""
+        from custom_auth.services.recommendation_cache import SCOPE_MOVIES, set_cached
+
+        self.movie.imdb_rating = '8.6'
+        self.movie.save(update_fields=['imdb_rating'])
+        set_cached(SCOPE_MOVIES, self.user.pk, 10, [{
+            'id': self.movie.pk, 'tmdb_id': self.movie.tmdb_id, 'title': self.movie.title,
+            'poster': 'https://image.tmdb.org/t/p/original/abc.jpg', 'predicted_rating': 9.6,
+        }])
+        self.client.force_login(self.user)
+        row = self.client.get('/movies/recommendations/', secure=True).json()[0]
+
+        self.assertEqual(row['imdb_rating'], 8.6)
+        self.assertEqual(row['poster'], 'https://image.tmdb.org/t/p/w342/abc.jpg')
+        self.assertEqual(row['predicted_rating'], 9.6)
+
+        self.movie.imdb_rating = '8.7'          # the daily IMDb refresh
+        self.movie.save(update_fields=['imdb_rating'])
+        row = self.client.get('/movies/recommendations/', secure=True).json()[0]
+        self.assertEqual(row['imdb_rating'], 8.7, 'the cached copy must not freeze the IMDb rating')
+
+    def test_movie_without_an_imdb_rating_reports_none(self):
+        counter = {'built': 0, 'scored': 0}
+        with patch('movies.views.MovieRecommender', self._fake_recommender(counter)):
+            self.client.force_login(self.user)
+            row = self.client.get('/movies/recommendations/', secure=True).json()[0]
+        self.assertIsNone(row['imdb_rating'])
+
+    def test_tvshow_rows_carry_the_imdb_rating(self):
+        from tvshows.models import TVShow
+
+        cache.clear()
+        show = TVShow.objects.create(title='Rated Show', original_title='Rated Show', tmdb_id=991101, imdb_rating='9.1')
+
+        class FakeTVRec:
+            def get_recommendations_for_user(self, user_id, limit):
+                return [(show, 0.8)]
+
+        self.client.force_login(self.user)
+        with patch('tvshows.views.TVShowRecommender', FakeTVRec):
+            first = self.client.get('/tvshows/recommendations/', secure=True).json()[0]
+            second = self.client.get('/tvshows/recommendations/', secure=True).json()[0]
+        self.assertEqual(first['imdb_rating'], 9.1)
+        self.assertEqual(second['imdb_rating'], 9.1)
+
+    def test_warm_task_serializer_stores_small_posters(self):
+        from stremio.views import _serialize_web_movie_recommendations
+
+        self.movie.poster = 'https://image.tmdb.org/t/p/original/xyz.jpg'
+        rows = _serialize_web_movie_recommendations([self.movie])
+        self.assertEqual(rows[0]['poster'], 'https://image.tmdb.org/t/p/w342/xyz.jpg')
+
     def test_activity_reviews_and_community_require_login(self):
         self.client.logout()
         for url in ('/activity/recent/', '/reviews/recent/', '/movies/community/'):

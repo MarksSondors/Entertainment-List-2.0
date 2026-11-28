@@ -1191,11 +1191,12 @@ class TVShowReviewView(APIView):
 def tv_show_recommendations(request):
     """Get personalized TV show recommendations for the current user"""
     from custom_auth.services.recommendation_cache import SCOPE_TVSHOWS, get_cached, set_cached
+    from custom_auth.services.recommendation_present import present_tvshows
 
     limit = query_int(request.GET, 'limit', 10, minimum=1, maximum=50)
     cached = get_cached(SCOPE_TVSHOWS, request.user.id, limit)
     if cached is not None:
-        return Response(cached)
+        return Response(present_tvshows(cached))
 
     recommender = TVShowRecommender()
     recommendations = recommender.get_recommendations_for_user(request.user.id, limit)
@@ -1213,4 +1214,4 @@ def tv_show_recommendations(request):
             'score': score
         })
     
-    return Response(set_cached(SCOPE_TVSHOWS, request.user.id, limit, data))
+    return Response(present_tvshows(set_cached(SCOPE_TVSHOWS, request.user.id, limit, data)))

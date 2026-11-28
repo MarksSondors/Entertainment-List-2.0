@@ -1,348 +1,280 @@
 {% load static %}
 
-<!-- Recommended Content Component -->
-<div class="window" style="width: 100%;">
+<!-- Recommended For You: one tab per type, one side-scrolling row of cards (the Continue
+     Watching card). Movies show the For-you score (the model's guess at your rating) and
+     IMDb's rating; TV shows IMDb's. Styles: .el-tabs, .el-card, .el-card-row and .el-rec-* in
+     static/css/el/components.css. -->
+<div class="window el-rec" id="recommendedSection">
     <div class="title-bar">
         <div class="title-bar-text">Recommended For You</div>
         <div class="title-bar-controls">
-            <button aria-label="Minimize"></button>
-            <button aria-label="Maximize"></button>
-            <button aria-label="Close"></button>
+            <button type="button" aria-label="Minimize"></button>
+            <button type="button" aria-label="Maximize"></button>
+            <button type="button" aria-label="Close"></button>
         </div>
     </div>
-    
-    <!-- Tabs -->
-    <div class="window-body" style="padding: 8px 8px 0 8px; background-color: var(--win98-gray);">
-        <div class="tabs-row">
-            <button class="tab-btn active" onclick="loadRecommendations('movies', this)" data-tab="movies">Movies</button>
-            <button class="tab-btn" onclick="loadRecommendations('tvshows', this)" data-tab="tvshows">TV Shows</button>
-            <button class="tab-btn" onclick="loadRecommendations('games', this)" data-tab="games">Games</button>
-            <!-- Separator -->
-            <div style="width: 10px;"></div>
-            <button class="tab-btn" onclick="loadRecommendations('external', this)" data-tab="external">
-                <img src="{% static 'images/win98/world.png' %}" alt="" style="width: 12px; height: 12px; vertical-align: text-bottom; margin-right: 2px;">
-                Discover
-            </button>
+    <div class="window-body el-rec-body">
+        <div class="el-tabs" id="rec-tabs" role="tablist" aria-label="Recommendation type">
+            <button type="button" class="el-tab" role="tab" id="rec-tab-movies" data-type="movies" aria-selected="true" aria-controls="rec-panel">Movies</button>
+            <button type="button" class="el-tab" role="tab" id="rec-tab-tvshows" data-type="tvshows" aria-selected="false" aria-controls="rec-panel" tabindex="-1">TV</button>
+            <button type="button" class="el-tab" role="tab" id="rec-tab-games" data-type="games" aria-selected="false" aria-controls="rec-panel" tabindex="-1">Games</button>
+            <button type="button" class="el-tab" role="tab" id="rec-tab-external" data-type="external" aria-selected="false" aria-controls="rec-panel" tabindex="-1">New to site</button>
         </div>
-    </div>
-
-    <div class="window-body" style="padding: 0 8px 8px 8px; background-color: var(--win98-gray);">
-        <div class="tab-content-container">
-            <div class="scrollable-row" id="recommendations_container">
-                <div class="poster-item" style="width: 100%; height: 200px;">
-                    <div class="poster-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; height: 100%; width: 100%;">
-                        <img src="{% static 'images/loading-recommendations.gif' %}" alt="Loading..." style="width: 160px; height: 160px; margin-bottom: 10px;">
-                        <span>Loading recommendations...</span>
-                    </div>
-                </div>
-            </div>
+        <div class="el-tab-panel" id="rec-panel" role="tabpanel" aria-labelledby="rec-tab-movies">
+            <div class="el-card-row" id="recommendations_container" role="list" aria-busy="true"></div>
         </div>
     </div>
     <div class="status-bar">
-        <div class="status-bar-field" id="rec_status_text">Based on your ratings across all media</div>
+        <div class="status-bar-field" id="rec_status_text" aria-live="polite">Based on your movie ratings</div>
     </div>
 </div>
 
-<style>
-    .tmdb-add-button {
-        width: 100%;
-        padding: 4px;
-        background-color: var(--el-success-fill);
-        color: white;
-        border: 1px outset var(--el-success-fill);
-        cursor: pointer;
-        font-weight: bold;
-        font-size: 11px;
-        text-align: center;
-        box-shadow: 1px 1px 2px rgba(0,0,0,0.3);
-        z-index: 10;
-        position: relative; /* Ensure it's clickable */
-    }
-
-    .tmdb-add-button:hover {
-        background-color: var(--el-success-fill);
-        filter: brightness(1.15);
-    }
-
-    .tmdb-add-button:active {
-        border: 1px inset var(--el-success-fill);
-    }
-
-    .tmdb-add-button:disabled {
-        background-color: var(--el-face-light);
-        color: var(--el-muted);
-        border: 1px solid var(--el-shadow);
-        cursor: not-allowed;
-    }
-
-    .video-poster-wrapper {
-        position: relative;
-        width: 100%;
-        height: 100%;
-    }
-
-    .tabs-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 2px;
-        margin-bottom: -2px; /* Overlap with content border */
-        position: relative;
-        z-index: 1;
-    }
-
-    .tab-btn {
-        flex: 1;
-        min-width: 80px;
-        padding: 4px 8px;
-        background: var(--win98-gray);
-        color: var(--win98-text);
-        border-top: 1.5px solid var(--win98-light);
-        border-left: 1.5px solid var(--win98-light);
-        border-right: 1.5px solid var(--win98-dark);
-        border-bottom: 1.5px solid var(--win98-dark);
-        border-radius: 4px 4px 0 0;
-        font-family: inherit;
-        font-size: 12px;
-        cursor: pointer;
-        position: relative;
-        margin-top: 2px;
-    }
-
-    .tab-btn:active {
-        padding: 5px 7px 3px 9px; /* Shift text on click */
-    }
-
-    .tab-btn.active {
-        border-bottom: 1.5px solid var(--win98-gray); /* Blend with content */
-        margin-top: 0;
-        padding-bottom: 6px; /* Extend down */
-        padding-top: 6px;
-        z-index: 2;
-        font-weight: bold;
-    }
-
-    .tab-content-container {
-        border-top: 1.5px solid var(--win98-light);
-        border-left: 1.5px solid var(--win98-light);
-        border-right: 1.5px solid var(--win98-dark);
-        border-bottom: 1.5px solid var(--win98-dark);
-        background: var(--win98-gray);
-        padding: 8px;
-        box-shadow: 1px 1px 0 var(--win98-black); /* Outer shadow */
-        position: relative;
-        z-index: 0;
-    }
-
-    /* Mobile responsiveness */
-    @media (max-width: 600px) {
-        .tabs-row {
-            flex-wrap: nowrap;
-            overflow-x: auto;
-            padding-bottom: 0;
-            -webkit-overflow-scrolling: touch;
-            /* Hide scrollbar */
-            scrollbar-width: none; 
-            -ms-overflow-style: none;
-        }
-        .tabs-row::-webkit-scrollbar { 
-            display: none; 
-        }
-        
-        .tab-btn {
-            flex: 0 0 auto; /* Don't shrink */
-            min-width: auto;
-            padding: 4px 12px;
-        }
-    }
-</style>
-
 <script>
-    // Cache for recommendations to avoid refetching
-    const recCache = {};
+(function () {
+    const root = document.getElementById('recommendedSection');
+    if (!root) return;
 
-    function loadRecommendations(type, btnElement) {
-        // Update tabs
-        if (btnElement) {
-            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            btnElement.classList.add('active');
-        }
+    const NO_POSTER = "{% static 'images/no-poster.png' %}";
+    const TYPES = {
+        movies:   { endpoint: '/movies/recommendations/',          status: 'Based on your movie ratings',
+                    url: item => `/movies/${item.tmdb_id}/`,  year: item => item.release_date },
+        tvshows:  { endpoint: '/tvshows/recommendations/',         status: 'Based on your TV ratings',
+                    url: item => `/tvshows/${item.tmdb_id}/`, year: item => item.first_air_date },
+        games:    { endpoint: '/games/recommendations/',           status: 'Based on your game ratings',
+                    url: item => `/games/${item.id}/`,        year: item => item.release_date },
+        // Straight from TMDB: not in the site's library yet, so + adds it.
+        external: { endpoint: '/movies/recommendations/external/', status: 'Picked for you from TMDB, not on the site yet',
+                    url: item => `/movies/${item.id}/`,       year: item => item.release_date },
+    };
+    const SKELETON_CARDS = 4;
 
-        const container = document.getElementById('recommendations_container');
-        const statusText = document.getElementById('rec_status_text');
-        
-        // Update status text
-        if (type === 'combined') statusText.textContent = 'Based on your ratings across all media';
-        else if (type === 'movies') statusText.textContent = 'Based on your movie ratings';
-        else if (type === 'tvshows') statusText.textContent = 'Based on your TV show ratings';
-        else if (type === 'games') statusText.textContent = 'Based on your game ratings';
-        else if (type === 'external') statusText.textContent = 'Personalized picks from TMDB. These movies are not in your library yet.';
+    const tabList = document.getElementById('rec-tabs');
+    const panel = document.getElementById('rec-panel');
+    const row = document.getElementById('recommendations_container');
+    const status = document.getElementById('rec_status_text');
+    const results = {};
+    let current = 'movies';
+    let controller = null;
 
-        // Check cache
-        if (recCache[type]) {
-            renderRecommendations(recCache[type], type);
+    tabList.addEventListener('click', event => {
+        const tab = event.target.closest('.el-tab');
+        if (tab && tab.dataset.type !== current) show(tab.dataset.type);
+    });
+
+    tabList.addEventListener('keydown', event => {
+        const tabs = Array.from(tabList.querySelectorAll('.el-tab'));
+        const index = tabs.indexOf(document.activeElement);
+        if (index < 0) return;
+        const next = { ArrowRight: tabs[(index + 1) % tabs.length], ArrowLeft: tabs[(index - 1 + tabs.length) % tabs.length],
+                       Home: tabs[0], End: tabs[tabs.length - 1] }[event.key];
+        if (!next) return;
+        event.preventDefault();
+        next.focus();
+        next.click();
+    });
+
+    show('movies');
+
+    function show(type) {
+        current = type;
+        tabList.querySelectorAll('.el-tab').forEach(tab => {
+            const selected = tab.dataset.type === type;
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            if (selected) panel.setAttribute('aria-labelledby', tab.id);
+        });
+        status.textContent = TYPES[type].status;
+        row.scrollLeft = 0;
+        if (results[type]) {
+            render(results[type], type);
             return;
         }
+        load(type);
+    }
 
-        // Show loading
-        container.innerHTML = `
-            <div class="poster-item" style="width: 100%; height: 200px;">
-                <div class="poster-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; height: 100%; width: 100%;">
-                    <img src="{% static 'images/loading-recommendations.gif' %}" alt="Loading..." style="width: 160px; height: 160px; margin-bottom: 10px;">
-                    <span>Loading recommendations...</span>
-                </div>
-            </div>
-        `;
-
-        // Determine endpoint
-        let endpoint = '';
-        if (type === 'combined') endpoint = '/api/recommendations/combined/';
-        else if (type === 'movies') endpoint = '/movies/recommendations/';
-        else if (type === 'tvshows') endpoint = '/tvshows/recommendations/';
-        else if (type === 'games') endpoint = '/games/recommendations/';
-        else if (type === 'external') endpoint = '/movies/recommendations/external/';
-
-        fetch(endpoint)
-            .then(response => response.json())
+    function load(type) {
+        if (controller) controller.abort();
+        controller = new AbortController();
+        const mine = controller;
+        skeleton();
+        fetch(TYPES[type].endpoint, { credentials: 'same-origin', signal: mine.signal })
+            .then(response => {
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return response.json();
+            })
             .then(data => {
-                recCache[type] = data;
-                renderRecommendations(data, type);
+                if (mine !== controller) return;
+                controller = null;
+                results[type] = Array.isArray(data) ? data : [];
+                if (current === type) render(results[type], type);
             })
             .catch(error => {
+                if (error.name === 'AbortError') return;
                 console.error(`Error fetching ${type} recommendations:`, error);
-                container.innerHTML = '<div class="poster-item"><div class="poster-card" style="padding: 20px; text-align: center; height: 120px; display: flex; align-items: center; justify-content: center;">Failed to load recommendations.</div></div>';
+                if (mine !== controller) return;
+                controller = null;
+                if (current === type) message("Couldn't load recommendations.", 'Retry', () => load(type));
             });
     }
 
-    function renderRecommendations(data, type) {
-        const container = document.getElementById('recommendations_container');
-        container.innerHTML = '';
+    // ---------- Rendering ----------
 
-        if (data.length === 0) {
-            container.innerHTML = '<div class="poster-item"><div class="poster-card" style="padding: 20px; text-align: center; height: 120px; display: flex; align-items: center; justify-content: center;">No recommendations yet. Rate more content to get personalized suggestions!</div></div>';
+    function render(data, type) {
+        row.textContent = '';
+        row.setAttribute('aria-busy', 'false');
+        if (!data.length) {
+            message(type === 'external'
+                ? 'Nothing new to suggest right now.'
+                : 'No recommendations yet. Rate a few more to get some.');
             return;
         }
-
-        data.slice(0, 15).forEach(item => {
-            const el = document.createElement('div');
-            el.className = 'poster-item';
-            
-            let url = '';
-            let poster = item.poster;
-            let title = item.title;
-            let rating = item.rating;
-            let predictedRating = item.predicted_rating ? Number(item.predicted_rating).toFixed(1) : null;
-            let mediaTypeLabel = '';
-
-            // Handle structure differences for external TMDB results
-            if (type === 'external') {
-                // External items come from TMDB directly
-                if (item.poster_path) {
-                    poster = `https://image.tmdb.org/t/p/w342${item.poster_path}`;
-                } else {
-                    poster = null;
-                }
-                rating = item.vote_average ? Math.round(item.vote_average * 10) / 10 : null;
-            }
-
-            if (type === 'combined') {
-                url = item.url;
-                // Add media type badge for combined view
-                if (item.media_type === 'movies') mediaTypeLabel = '🎬 Movie';
-                else if (item.media_type === 'tvshows') mediaTypeLabel = '📺 TV';
-                else if (item.media_type === 'games') mediaTypeLabel = '🎮 Game';
-            } else if (type === 'movies') {
-                url = `/movies/${item.tmdb_id}/`;
-            } else if (type === 'tvshows') {
-                url = `/tvshows/${item.tmdb_id}/`;
-            } else if (type === 'games') {
-                url = `/games/${item.id}/`;
-            } else if (type === 'external') {
-                // Link to create/view movie page by TMDB ID
-                // The backend creates it if missing when accessed via /movies/<tmdb_id>/
-                url = `/movies/${item.id}/`;
-            }
-
-            // Fallback poster
-            if (!poster) poster = '{% static "images/no-poster.png" %}';
-
-            el.innerHTML = `
-                <div class="poster-card" style="display: flex; flex-direction: column; height: 100%;">
-                    <a href="${url}" style="text-decoration:none; color:inherit; display:block; flex-grow: 1; position: relative;">
-                        <img src="${poster}" alt="${title}" style="height: 100%; width: 100%; object-fit: cover;">
-                        <div class="info-overlay">
-                            <div class="title">${title}</div>
-                            <div class="rating">
-                                ${rating ? 'TMDB: ' + rating : 'N/A'}
-                                ${predictedRating ? `<br><span style="background-color: var(--button-highlight); color: white; padding: 1px 4px; border-radius: 3px; font-size: 0.9em;">For You: ${predictedRating}</span>` : ''}
-                                ${mediaTypeLabel ? `<br><span style="font-size:0.8em; opacity:0.8">${mediaTypeLabel}</span>` : ''}
-                            </div>
-                        </div>
-                    </a>
-                    ${type === 'external' ? `
-                        <button onclick="addToWatchlist(event, ${item.id}, this)" class="tmdb-add-button">
-                            + Watchlist
-                        </button>
-                    ` : ''}
-                </div>
-            `;
-            container.appendChild(el);
-        });
+        data.slice(0, 15).forEach(item => row.appendChild(card(item, type)));
     }
 
-    function addToWatchlist(event, tmdbId, btn) {
-        event.preventDefault();
-        event.stopPropagation();
-        
-        btn.disabled = true;
-        btn.textContent = 'Adding...';
-        
-        fetch('/movies/', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': getCookie('csrftoken')
-            },
-            body: JSON.stringify({
-                id: tmdbId,
-                add_to_watchlist: true
-            })
-        })
-        .then(response => {
-            if (response.ok) {
-                btn.textContent = '✓ Added';
-                btn.disabled = true;
-                // Remove from local recommendations cache to update state if reloaded?
-                // Or just leave it marked as added.
-            } else {
-                btn.textContent = 'Error';
-                btn.disabled = false;
-            }
-        })
-        .catch(error => {
-            console.error('Error adding to watchlist:', error);
-            btn.textContent = 'Error';
-            btn.disabled = false;
-        });
-    }
+    function card(item, type) {
+        const spec = TYPES[type];
+        const poster = type === 'external'
+            ? (item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : null)
+            : item.poster;
 
-    // CSRF Token Helper
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
+        const a = el('a', 'el-card');
+        a.href = spec.url(item);
+        const img = el('img', 'el-card-pic');
+        img.src = poster || NO_POSTER;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.addEventListener('error', function onError() {
+            img.removeEventListener('error', onError);
+            img.src = NO_POSTER;
+        });
+        a.appendChild(img);
+
+        const body = el('span', 'el-card-body');
+        body.appendChild(el('span', 'el-card-title', item.title || ''));
+
+        // Line 1: the For-you score (movies), else IMDb (TV). Line 2: IMDb (movies) and the year;
+        // the year drops out when the line is full rather than being cut off.
+        const first = el('span', 'el-rec-line');
+        const second = el('span', 'el-rec-line');
+        const forYou = number(item.predicted_rating);
+        const imdb = number(item.imdb_rating);
+        if (forYou !== null) {
+            first.appendChild(forYouChip(forYou));
+            if (imdb !== null) second.appendChild(imdbLabel(imdb));
+        } else if (imdb !== null) {
+            first.appendChild(imdbLabel(imdb));
         }
-        return cookieValue;
+        const year = String(spec.year(item) || '').slice(0, 4);
+        if (year) (first.childElementCount ? second : first).appendChild(el('span', 'el-rec-year', year));
+        body.appendChild(first);
+        body.appendChild(second);
+        a.appendChild(body);
+
+        const label = [item.title, forYou !== null ? `for you ${forYou.toFixed(1)}` : '',
+                       imdb !== null ? `IMDb ${imdb.toFixed(1)}` : '', year].filter(Boolean).join(', ');
+        a.setAttribute('aria-label', label);
+
+        const wrap = el('div', 'el-rec-item');
+        wrap.setAttribute('role', 'listitem');
+        wrap.appendChild(a);
+        if (type === 'external') wrap.appendChild(addButton(item));
+        return wrap;
     }
 
-    // Initial load
-    document.addEventListener('DOMContentLoaded', () => {
-        loadRecommendations('movies', document.querySelector('.tab-btn[data-tab="movies"]'));
-    });
+    function forYouChip(value) {
+        const tone = value >= 7 ? 'is-good' : value >= 5 ? 'is-mid' : 'is-bad';
+        const chip = el('span', 'el-chip el-chip-score el-rec-foryou ' + tone, 'For you ' + value.toFixed(1));
+        chip.title = 'How much we think you will like it, out of 10';
+        return chip;
+    }
+
+    function imdbLabel(value) {
+        const span = el('span', 'el-rec-imdb');
+        span.appendChild(document.createTextNode('IMDb '));
+        span.appendChild(el('b', '', value.toFixed(1)));
+        return span;
+    }
+
+    function addButton(item) {
+        const button = el('button', 'el-btn el-rec-add', '+ Watchlist');
+        button.type = 'button';
+        button.setAttribute('aria-label', `Add ${item.title} to your watchlist`);
+        button.addEventListener('click', event => {
+            event.preventDefault();
+            button.disabled = true;
+            button.textContent = 'Adding…';
+            fetch('/movies/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': cookie('csrftoken') },
+                body: JSON.stringify({ id: item.id, add_to_watchlist: true })
+            })
+                .then(response => {
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    button.textContent = '✓ Added';
+                    button.setAttribute('aria-pressed', 'true');
+                })
+                .catch(error => {
+                    console.error('Error adding to watchlist:', error);
+                    button.disabled = false;
+                    button.textContent = '+ Watchlist';
+                    status.textContent = "Couldn't add it. Try again.";
+                });
+        });
+        return button;
+    }
+
+    function skeleton() {
+        row.textContent = '';
+        row.setAttribute('aria-busy', 'true');
+        for (let i = 0; i < SKELETON_CARDS; i++) {
+            const item = el('div', 'el-rec-item el-rec-skeleton');
+            item.setAttribute('aria-hidden', 'true');
+            const c = el('span', 'el-card');
+            c.appendChild(el('span', 'el-card-pic'));
+            const body = el('span', 'el-card-body');
+            body.appendChild(el('span', 'el-rec-bar'));
+            body.appendChild(el('span', 'el-rec-bar is-short'));
+            c.appendChild(body);
+            item.appendChild(c);
+            row.appendChild(item);
+        }
+    }
+
+    function message(text, action, onAction) {
+        row.textContent = '';
+        row.setAttribute('aria-busy', 'false');
+        const box = el('div', 'el-rec-message');
+        box.appendChild(el('span', '', text));
+        if (action) {
+            const button = el('button', 'el-btn', action);
+            button.type = 'button';
+            button.addEventListener('click', onAction);
+            box.appendChild(button);
+        }
+        row.appendChild(box);
+    }
+
+    // ---------- Helpers ----------
+
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+
+    function number(value) {
+        if (value === null || value === undefined || value === '') return null;
+        const n = Number(value);
+        return Number.isFinite(n) && n > 0 ? n : null;
+    }
+
+    function cookie(name) {
+        const match = document.cookie.split(';').map(part => part.trim())
+            .find(part => part.startsWith(name + '='));
+        return match ? decodeURIComponent(match.slice(name.length + 1)) : '';
+    }
+})();
 </script>

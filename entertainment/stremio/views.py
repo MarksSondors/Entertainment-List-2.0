@@ -27,6 +27,7 @@ from tvshows.models import Episode, TVShow
 from custom_auth.models import Watchlist, Review, Genre
 from custom_auth.services.imdb_ratings import imdb_rating_text
 from custom_auth.services.recommendation_cache import SCOPE_MOVIES, SCOPE_STREMIO, get_cached, set_cached
+from custom_auth.services.image_sizes import tmdb_size
 from movies.services.recommendation import MovieRecommender
 from api.services.movies import MoviesService
 
@@ -637,7 +638,7 @@ def _serialize_web_movie_recommendations(recommendations) -> list[dict]:
             'id': movie.id,
             'tmdb_id': movie.tmdb_id,
             'title': movie.title,
-            'poster': movie.poster,
+            'poster': tmdb_size(movie.poster, 'poster'),
             'release_date': movie.release_date,
             'rating': movie.rating,
             'predicted_rating': getattr(movie, 'predicted_rating', None),
