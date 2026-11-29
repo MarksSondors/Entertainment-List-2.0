@@ -527,26 +527,51 @@ def _discover_search_results(request, search_query, search_type):
 @login_required
 def discover_genres(request):
     """
-    API endpoint for discover page genres - returns 10 random genres
-    in randomized order for horizontal scrolling component
+    Genres for Discover's "Browse by Genre": every genre, biggest first, each with
+    the number of movies + TV shows on the site and how many of those the viewer
+    has not reviewed yet. `yours` lists the six genres the viewer reviews most
+    (empty for someone with no reviews; the page then shows the six biggest).
     """
-    # Get all genres and randomly select 10
-    all_genres = list(Genre.objects.all())
-    random.shuffle(all_genres)  # Randomize the order
-    genres = all_genres[:10]  # Take first 10 after shuffle
-    
+    genres = list(
+        Genre.objects.annotate(
+            movie_count=Count('movie', distinct=True),
+            tv_count=Count('tvshow', distinct=True),
+        )
+    )
+
+    seen = {}
+    for model in (Movie, TVShow):
+        reviewed = Review.objects.filter(
+            user=request.user, content_type=ContentType.objects.get_for_model(model)
+        ).values('object_id')
+        per_genre = (
+            model.objects.filter(id__in=reviewed, genres__isnull=False)
+            .values_list('genres')
+            .annotate(n=Count('id', distinct=True))
+        )
+        for genre_id, n in per_genre:
+            seen[genre_id] = seen.get(genre_id, 0) + n
+
     # Card-sized WebP thumbnails instead of the multi-MiB originals; None when
     # the source file is missing so the card falls back to its plain style.
-    genres_data = [
-        {
+    genres_data = []
+    for genre in genres:
+        titles = genre.movie_count + genre.tv_count
+        genres_data.append({
             'id': genre.id,
             'name': genre.name,
             'background_image': genre_images.thumbnail_url(genre),
-        }
-        for genre in genres
-    ]
-    
-    return JsonResponse({'genres': genres_data})
+            'titles': titles,
+            'unseen': max(titles - seen.get(genre.id, 0), 0),
+        })
+    genres_data.sort(key=lambda g: (-g['titles'], g['name']))
+
+    yours = sorted(
+        (g for g in genres_data if seen.get(g['id'])),
+        key=lambda g: (-seen[g['id']], -g['titles'], g['name']),
+    )[:6]
+
+    return JsonResponse({'genres': genres_data, 'yours': [g['id'] for g in yours]})
 
 @login_required
 def browse_by_genre(request):

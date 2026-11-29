@@ -1109,6 +1109,115 @@
   .el-motw-empty .el-btn { min-height: 40px; }
 }
 
+/* ---------- Browse by Genre (Discover) ----------
+   Six picture tiles (the viewer's most-reviewed genres, "N unseen"), then a "More genres"
+   fold of raised buttons with title counts. Tile text is white on a dark scrim over the
+   picture in both themes; a genre without a picture gets a dark face so the text still reads. */
+
+.el-genre-body { padding: 6px; }
+.el-genre-label { margin: 2px 2px 6px; font-size: 12px; font-weight: 700; color: var(--el-text); }
+
+.el-genre-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 841px) { .el-genre-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+.el-genre .el-genre-tile,
+.el-genre .el-genre-tile b,
+.el-genre .el-genre-tile small { color: #fff; }
+.el-genre-tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  text-decoration: none;
+  background: #3c3c3c;
+  border: 1px solid;
+  border-color: var(--el-card-hi) var(--el-card-lo) var(--el-card-lo) var(--el-card-hi);
+}
+.el-genre-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.el-genre-tile-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 5px 4px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .82));
+  text-shadow: 0 1px 2px #000;
+}
+.el-genre-tile-text b { display: block; overflow: hidden; font-size: 13px; line-height: 15px; white-space: nowrap; text-overflow: ellipsis; }
+.el-genre-tile-text small { display: block; font-size: 11px; line-height: 14px; opacity: .9; }
+.el-genre-tile:focus-visible { outline: 2px solid var(--el-focus); outline-offset: 1px; }
+.el-genre-tile.is-skeleton {
+  border-color: transparent;
+  background: linear-gradient(90deg, var(--el-face-light) 25%, var(--el-well) 50%, var(--el-face-light) 75%);
+  background-size: 200% 100%;
+  animation: ca-shimmer 1.5s infinite;
+}
+
+.el-genre-more { margin-top: 8px; }
+.el-genre-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--el-link);
+  text-decoration: underline;
+  cursor: pointer;
+  list-style: none;
+}
+.el-genre-more > summary::-webkit-details-marker { display: none; }
+.el-genre-more > summary::after { content: '\25BE'; text-decoration: none; }
+.el-genre-more[open] > summary::after { content: '\25B4'; }
+.el-genre-more[open] > summary { margin-bottom: 6px; }
+.el-genre-more > summary:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -2px; }
+
+.el-genre-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.el-genre .el-genre-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--el-text);
+  text-decoration: none;
+  background: var(--el-face);
+  box-shadow: inset -1px -1px 0 var(--el-edge), inset 1px 1px 0 var(--el-highlight),
+              inset -2px -2px 0 var(--el-shadow), inset 2px 2px 0 var(--el-face-light);
+}
+.el-genre-btn:active {
+  box-shadow: inset -1px -1px 0 var(--el-highlight), inset 1px 1px 0 var(--el-edge),
+              inset -2px -2px 0 var(--el-face-light), inset 2px 2px 0 var(--el-shadow);
+}
+.el-genre-btn:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -4px; }
+.el-genre-btn span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.el-genre-btn small { flex: 0 0 auto; font-size: 12px; color: var(--el-muted); }
+
+.el-genre-empty {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+}
+
+/* Kept from the old genre template, which set this for every window on Discover (modals
+   included) on phones. Same specificity; Discover only. Removing it is a separate change. */
+@media (max-width: 768px) {
+  :where(body:has(#genreSection)) .window-body { padding: 4px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) { .el-genre-tile.is-skeleton { animation: none; } }
+@media (pointer: coarse) {
+  .el-genre-more > summary,
+  .el-genre .el-genre-btn { min-height: 40px; }
+}
+
 /* ---------- Tabs (Win98 property-sheet tabs) ----------
    <div class="el-tabs" role="tablist"> of <button class="el-tab" role="tab" aria-selected>,
    then <div class="el-tab-panel" role="tabpanel">. The selected tab is taller and sits over

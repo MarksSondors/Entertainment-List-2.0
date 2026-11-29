@@ -1,230 +1,143 @@
-<!-- Browse by Genre Component -->
-<div class="window" style="width: 100%;">
+<!-- Browse by Genre: the six genres the viewer reviews most as picture tiles, each with how
+     many of its titles they haven't seen; the rest behind a "More genres" fold, biggest first.
+     Someone with no reviews gets the six biggest. Genres with one title or none are left out.
+     Data: discover_genres (custom_auth/views.py). Styles: .el-genre-* in el/components.css. -->
+<div class="window el-genre" id="genreSection">
     <div class="title-bar">
         <div class="title-bar-text">Browse by Genre</div>
         <div class="title-bar-controls">
-            <button aria-label="Minimize"></button>
-            <button aria-label="Maximize"></button>
-            <button aria-label="Close"></button>
+            <button type="button" aria-label="Minimize"></button>
+            <button type="button" aria-label="Maximize"></button>
+            <button type="button" aria-label="Close"></button>
         </div>
     </div>
-    <div class="window-body" style="padding: 8px; background-color: var(--window-bg);">
-        <div class="scrollable-row genre-scrollable" id="genreContainer">
-            <!-- Genres will be loaded here via JavaScript -->
+    <div class="window-body el-genre-body">
+        <p class="el-genre-label" id="genreLabel">Your genres</p>
+        <div class="el-genre-tiles" id="genreTiles" role="list" aria-labelledby="genreLabel" aria-busy="true">
+            {% for i in "123456" %}<span class="el-genre-tile is-skeleton" aria-hidden="true"></span>{% endfor %}
         </div>
+        <details class="el-genre-more" id="genreMore" hidden>
+            <summary id="genreMoreLabel">More genres</summary>
+            <div class="el-genre-grid" id="genreGrid" role="list"></div>
+        </details>
     </div>
     <div class="status-bar">
-        <div class="status-bar-field">
-            <a href="{% url 'browse_by_genre' %}" class="show-all-link">Show All Genres</a>
-        </div>
+        <div class="status-bar-field" id="genreStatus">Genres</div>
     </div>
 </div>
 
-<style>
-    /* Show All link styling in status bar */
-    .show-all-link {
-        color: var(--text-color);
-        text-decoration: none;
-        font-size: 11px;
-    }
-    
-    .show-all-link:hover {
-        text-decoration: underline;
-    }
-
-    /* Genre-specific scrollable row adjustments */
-    .genre-scrollable {
-        /* Enable snap scrolling */
-        scroll-snap-type: x mandatory;
-        padding-bottom: 0;
-    }
-
-    .genre-scrollable .genre-item {
-        flex: 0 0 auto;
-        width: 200px;
-        margin-bottom: 8px;
-        scroll-snap-align: start;
-    }
-
-    /* Hide scrollbar only on mobile/touch devices where swipe is natural */
-    @media (max-width: 768px) {
-        .genre-scrollable {
-            scrollbar-width: none; /* Firefox */
-            -ms-overflow-style: none;  /* IE and Edge */
-        }
-        
-        .genre-scrollable::-webkit-scrollbar {
-            display: none;
-        }
-    }
-
-    .genre-card {
-        /* Win98 "Raised" look */
-        background-color: var(--window-bg);
-        box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
-        border: none;
-        padding: 2px;
-        
-        height: 280px;
-        display: flex;
-        flex-direction: column;
-        position: relative;
-        margin-bottom: 6px;
-        overflow: hidden;
-        border-radius: 0;
-        font-family: 'MS Sans Serif', sans-serif;
-        cursor: pointer;
-        transition: none; /* Win98 didn't have smooth transitions */
-    }
-
-    .genre-card:hover {
-        /* No border change, maybe just cursor or slight brightness? 
-           Actually, let's keep it simple or maybe invert on click.
-           For now, removing the modern border hover. */
-        margin: 0;
-    }
-    
-    .genre-card:active {
-        /* "Pressed" look */
-        box-shadow: inset -1px -1px #ffffff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
-        padding: 3px 1px 1px 3px;
-    }
-
-    .genre-card-bg {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        object-position: center;
-        display: block;
-    }    .genre-card-overlay {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: linear-gradient(
-            to bottom,
-            rgba(0, 0, 0, 0.3) 0%,
-            rgba(0, 0, 0, 0.7) 100%
-        );
-        color: white;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        padding: 12px;
-    }    .genre-card-title {
-        font-weight: bold;
-        font-size: 16px;
-        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
-        line-height: 1.2;
-        word-wrap: break-word;
-        max-width: 100%;
-    }
-
-    /* Fallback styling for genres without background images */
-    .genre-card-fallback {
-        background: linear-gradient(135deg, var(--window-bg), var(--border-light));
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .genre-card-fallback .genre-card-overlay {
-        position: static;
-        background: transparent;
-        color: var(--text-color);
-        padding: 8px;
-    }    .genre-card-fallback .genre-card-title {
-        text-shadow: none;
-        font-size: 16px;
-        color: var(--text-color);
-    }
-
-    /* Dark mode adjustments */
-    @media (prefers-color-scheme: dark) {
-        .genre-card-fallback {
-            background: linear-gradient(135deg, var(--window-bg), var(--border-dark));
-        }
-    }    /* Mobile responsive */
-    @media (max-width: 768px) {
-        .window-body {
-            padding: 4px !important;
-        }
-
-        .genre-scrollable {
-            gap: 8px;
-        }
-
-        .genre-scrollable .genre-item {
-            width: 150px;
-            margin-bottom: 0;
-        }
-        
-        .genre-card {
-            height: 220px;
-            margin-bottom: 0;
-        }
-        
-        .genre-card-title {
-            font-size: 15px;
-        }
-    }
-
-    @media (max-width: 480px) {
-        .genre-scrollable .genre-item {
-            width: 130px;
-        }
-        
-        .genre-card {
-            height: 190px;
-        }
-        
-        .genre-card-title {
-            font-size: 14px;
-            padding: 8px;
-        }
-    }
-</style>
-
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    loadGenres();
-});
+(function () {
+    const root = document.getElementById('genreSection');
+    if (!root) return;
 
-async function loadGenres() {
-    try {
-        const response = await fetch('{% url "discover_genres" %}');
-        const data = await response.json();
-        const container = document.getElementById('genreContainer');
-        
-        if (data.genres && data.genres.length > 0) {
-            container.innerHTML = data.genres.map(genre => {
-                const hasBackgroundImage = genre.background_image;
-                
-                return `
-                    <div class="genre-item">
-                        <div class="genre-card ${!hasBackgroundImage ? 'genre-card-fallback' : ''}" 
-                             onclick="window.location.href='{% url 'browse_by_genre_detail' 0 %}'.replace('0', '${genre.id}')"
-                             title="${genre.name}">
-                            ${hasBackgroundImage ? `<img class="genre-card-bg" src="${genre.background_image}" alt="" loading="lazy" decoding="async" width="400" height="560" onerror="this.remove()">` : ''}
-                            <div class="genre-card-overlay">
-                                <div class="genre-card-title">${genre.name}</div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        } else {
-            container.innerHTML = '<div class="genre-item"><div class="genre-card">No genres available</div></div>';
-        }
-    } catch (error) {
-        console.error('Error loading genres:', error);
-        document.getElementById('genreContainer').innerHTML = 
-            '<div class="genre-item"><div class="genre-card">Failed to load genres</div></div>';
+    const ENDPOINT = "{% url 'discover_genres' %}";
+    const DETAIL = "{% url 'browse_by_genre_detail' 0 %}";
+    const MIN_TITLES = 2;
+    const SHOWN = 6;
+    const tiles = document.getElementById('genreTiles');
+    const more = document.getElementById('genreMore');
+    const grid = document.getElementById('genreGrid');
+    const label = document.getElementById('genreLabel');
+    const status = document.getElementById('genreStatus');
+
+    load();
+
+    function load() {
+        fetch(ENDPOINT, { credentials: 'same-origin' })
+            .then(response => {
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return response.json();
+            })
+            .then(render)
+            .catch(error => {
+                console.error('Error loading genres:', error);
+                failed();
+            });
     }
-}
+
+    function href(id) {
+        return DETAIL.replace(/0\/$/, id + '/');
+    }
+
+    function render(data) {
+        const genres = (data.genres || []).filter(g => g.titles >= MIN_TITLES);
+        const byId = new Map(genres.map(g => [g.id, g]));
+        const yours = (data.yours || []).map(id => byId.get(id)).filter(Boolean);
+        const personal = yours.length > 0;
+        const top = (personal ? yours.concat(genres.filter(g => !yours.includes(g))) : genres).slice(0, SHOWN);
+        const rest = genres.filter(g => !top.includes(g));
+
+        label.textContent = personal ? 'Your genres' : 'Biggest genres';
+        status.textContent = personal ? 'Your genres: the ones you review most' : 'Biggest genres on the site';
+        tiles.textContent = '';
+        tiles.setAttribute('aria-busy', 'false');
+        if (!genres.length) {
+            tiles.appendChild(el('p', 'el-genre-empty', 'No genres yet.'));
+            return;
+        }
+        top.forEach(g => tiles.appendChild(tile(g, personal)));
+
+        if (rest.length) {
+            document.getElementById('genreMoreLabel').textContent = `More genres (${rest.length})`;
+            rest.forEach(g => grid.appendChild(button(g)));
+            more.hidden = false;
+        }
+    }
+
+    function tile(genre, personal) {
+        const a = el('a', 'el-genre-tile');
+        a.href = href(genre.id);
+        a.setAttribute('role', 'listitem');
+        const count = personal ? `${genre.unseen} unseen` : `${genre.titles} titles`;
+        a.setAttribute('aria-label', `${genre.name}, ${personal ? genre.unseen + ' you haven\'t seen' : genre.titles + ' titles'}`);
+        if (genre.background_image) {
+            const img = el('img');
+            img.src = genre.background_image;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            img.addEventListener('error', () => img.remove());
+            a.appendChild(img);
+        }
+        const text = el('span', 'el-genre-tile-text');
+        text.appendChild(el('b', '', genre.name));
+        text.appendChild(el('small', '', count));
+        a.appendChild(text);
+        return a;
+    }
+
+    function button(genre) {
+        const a = el('a', 'el-genre-btn');
+        a.href = href(genre.id);
+        a.setAttribute('role', 'listitem');
+        a.appendChild(el('span', '', genre.name));
+        a.appendChild(el('small', '', String(genre.titles)));
+        a.setAttribute('aria-label', `${genre.name}, ${genre.titles} titles`);
+        return a;
+    }
+
+    function failed() {
+        tiles.textContent = '';
+        tiles.setAttribute('aria-busy', 'false');
+        const box = el('div', 'el-genre-empty');
+        box.appendChild(el('span', '', "Couldn't load the genres."));
+        const retry = el('button', 'el-btn', 'Retry');
+        retry.type = 'button';
+        retry.addEventListener('click', () => {
+            tiles.textContent = '';
+            tiles.setAttribute('aria-busy', 'true');
+            load();
+        });
+        box.appendChild(retry);
+        tiles.appendChild(box);
+    }
+
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+})();
 </script>
