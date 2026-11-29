@@ -1,0 +1,65 @@
+{% load static %}
+<!-- More to Do: the rest of what the site does, as one window of menu rows in two groups, each
+     with a one-line description. Quickest Watch / Random Movie / Watch Together open their
+     dialogs on Discover (data-quick-pick / data-watch-together, wired in discover_page.html);
+     the links still work without JavaScript. Styles: .el-more-* in el/components.css. -->
+<div class="window el-more" id="moreToDo">
+    <div class="title-bar">
+        <div class="title-bar-text">More to Do</div>
+        <div class="title-bar-controls">
+            <button type="button" aria-label="Minimize"></button>
+            <button type="button" aria-label="Maximize"></button>
+            <button type="button" aria-label="Close"></button>
+        </div>
+    </div>
+    <div class="window-body el-more-body">
+        <h3 class="el-more-group" id="morePick">Pick something for me</h3>
+        <ul class="el-more-list" aria-labelledby="morePick">
+            <li>
+                <a class="el-more-row" href="{% url 'shortest_watchlist_movie' %}" data-quick-pick="quickest" aria-haspopup="dialog">
+                    <img src="{% static 'images/icons/clock_0.png' %}" alt="" width="32" height="32">
+                    <span class="el-more-text"><b>Quickest Watch</b><small>The shortest movie on your watchlist</small></span>
+                    <span class="el-more-arrow" aria-hidden="true">›</span>
+                </a>
+            </li>
+            <li>
+                <a class="el-more-row" href="{% url 'random_unwatched_movie' %}" data-quick-pick="random" aria-haspopup="dialog">
+                    <img src="{% static 'images/icons/media_player_0.png' %}" alt="" width="32" height="32">
+                    <span class="el-more-text"><b>Random Movie</b><small>A movie you haven't seen</small></span>
+                    <span class="el-more-arrow" aria-hidden="true">›</span>
+                </a>
+            </li>
+            <li>
+                <button type="button" class="el-more-row" data-watch-together aria-haspopup="dialog">
+                    <img src="{% static 'images/win98/network_television.png' %}" alt="" width="32" height="32">
+                    <span class="el-more-text"><b>Watch Together</b><small>One movie for everyone watching</small></span>
+                    <span class="el-more-arrow" aria-hidden="true">›</span>
+                </button>
+            </li>
+        </ul>
+        <h3 class="el-more-group" id="moreBrowse">Browse</h3>
+        <ul class="el-more-list" aria-labelledby="moreBrowse">
+            <li>
+                <a class="el-more-row" href="{% url 'browse_by_country' %}">
+                    <img src="{% static 'images/icons/globe_map_0.png' %}" alt="" width="32" height="32">
+                    <span class="el-more-text"><b>Countries</b><small>Movies and shows by country</small></span>
+                    <span class="el-more-arrow" aria-hidden="true">›</span>
+                </a>
+            </li>
+            <li>
+                <a class="el-more-row" href="{% url 'browse_by_people' %}">
+                    <img src="{% static 'images/icons/users_0.png' %}" alt="" width="32" height="32">
+                    <span class="el-more-text"><b>People</b><small>Actors, directors and writers</small></span>
+                    <span class="el-more-arrow" aria-hidden="true">›</span>
+                </a>
+            </li>
+            <li>
+                <a class="el-more-row" href="{% url 'release_calendar' %}">
+                    <img src="{% static 'images/win98/calendar.png' %}" alt="" width="32" height="32">
+                    <span class="el-more-text"><b>Release Calendar</b><small>What's coming out, by day</small></span>
+                    <span class="el-more-arrow" aria-hidden="true">›</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+</div>

@@ -104,7 +104,7 @@ html body .title-bar-text {
     padding-right: 0 !important;
   }
   /* Discover wraps each window in a section with its own 40px margin */
-  html body .discover-section:not(:has(.quick-actions-grid)) {
+  html body .discover-section {
     margin-bottom: 20px !important;
   }
   /* windows placed straight in #main-container (person, company, developer,

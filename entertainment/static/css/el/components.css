@@ -1246,6 +1246,66 @@
   .el-genre .el-genre-btn { min-height: 40px; }
 }
 
+/* ---------- More to Do (Discover) ----------
+   Menu rows in a sunken list, two groups. Each row: 32px icon, name + one-line description,
+   a chevron. <a> and <button> rows look the same (98.css bevel, min-width and :active shift
+   reset for the button). Hover/focus = Win98 menu selection. */
+
+.el-more-body { padding: 6px; }
+.el-more-group { margin: 2px 2px 6px; font-size: 12px; font-weight: 700; line-height: 16px; color: var(--el-text); }
+.el-more-list {
+  margin: 0 0 8px;
+  padding: 2px;
+  list-style: none;
+  background: var(--el-well);
+  color: var(--el-well-text);
+  box-shadow: inset 1px 1px 0 var(--el-shadow), inset -1px -1px 0 var(--el-highlight),
+              inset 2px 2px 0 var(--el-edge), inset -2px -2px 0 var(--el-face-light);
+}
+.el-more-list:last-child { margin-bottom: 0; }
+.el-more-list > li + li { border-top: 1px solid var(--el-face-light); }
+
+.el-more .el-more-row,
+.el-more .el-more-row:active {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  color: var(--el-well-text);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.el-more-row img { width: 32px; height: 32px; image-rendering: pixelated; }
+.el-more-text { min-width: 0; }
+.el-more-text b { display: block; font-size: 13px; font-weight: 700; line-height: 16px; }
+.el-more-text small { display: block; font-size: 12px; line-height: 16px; color: var(--el-muted); }
+.el-more-arrow { font-size: 16px; line-height: 16px; color: var(--el-well-text); }
+
+.el-more .el-more-row:hover,
+.el-more .el-more-row:focus-visible { color: #fff; background: var(--el-selection); outline: none; }
+.el-more .el-more-row:focus-visible { outline: 1px dotted #fff; outline-offset: -3px; }
+.el-more-row:hover small, .el-more-row:focus-visible small,
+.el-more-row:hover .el-more-arrow, .el-more-row:focus-visible .el-more-arrow { color: #fff; }
+
+@media (min-width: 841px) {
+  .el-more-body { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  .el-more-group { grid-row: 1; }
+  .el-more-list { grid-row: 2; margin-bottom: 0; }
+}
+
 /* ---------- Tabs (Win98 property-sheet tabs) ----------
    <div class="el-tabs" role="tablist"> of <button class="el-tab" role="tab" aria-selected>,
    then <div class="el-tab-panel" role="tabpanel">. The selected tab is taller and sits over
