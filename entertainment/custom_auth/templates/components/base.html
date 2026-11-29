@@ -66,7 +66,7 @@
         .el-booted #page-loader { display: none; }
         /* opacity too: some pages set `visibility: visible !important` on floating buttons,
            which escapes an inherited `hidden`; a child cannot undo its ancestor's opacity. */
-        .el-booted:not(.el-ready) body > :not(#page-loader) {
+        .el-booted:not(.el-ready) body > :not(#page-loader):not(.el-wallpaper) {
             visibility: hidden;
             opacity: 0;
             /* Fallback only for a script that never runs. Heavy pages on slow phones can take
@@ -198,10 +198,8 @@
             font-family: 'Pixelated MS Sans Serif', Arial, sans-serif !important;
         }
 
-        /* Theme-adaptive background images */
         :root {
             --bg-color: #c0c0c0; /* Fallback color for light theme */
-            --bg-image: url("{% static 'images/background-light.webp' %}");
             
             /* Win98 Theme Variables */
             --win98-gray: #c0c0c0;
@@ -218,7 +216,6 @@
         @media (prefers-color-scheme: dark) {
             :root {
                 --bg-color: #2d2d30; /* Fallback color for dark theme */
-                --bg-image: url("{% static 'images/background-dark.jpg' %}");
                 
                 /* Dark Win98 Theme Variables */
                 --win98-gray: #303030;
@@ -233,13 +230,11 @@
             }
         }
 
+        /* The wallpaper is .el-wallpaper (el/components.css), as on the sign-in page. Page
+           templates that set a body background still lose to this, as they did before. */
         body {
-            background-color: var(--bg-color) !important;
-            background-image: var(--bg-image) !important;
-            background-size: cover !important;
-            background-position: center !important;
-            background-repeat: no-repeat !important;
-            background-attachment: fixed !important;
+            background-color: var(--el-desktop) !important;
+            background-image: none !important;
             min-height: 100vh !important;
             position: relative !important;
         }
@@ -247,8 +242,6 @@
         /* Enhanced mobile optimizations */
         @media (max-width: 768px) {
             body {
-                background-size: cover;
-                background-attachment: fixed;
                 padding-bottom: 70px !important;
                 min-height: calc(100vh - 70px) !important;
             }
@@ -305,6 +298,7 @@
     <link rel="stylesheet" href="{% static 'css/theme.css' %}">
 </head>
 <body data-username="{{ request.user.username }}">
+    <div class="el-wallpaper" aria-hidden="true"></div>
     <!-- Page loader overlay - Windows 98 style -->
     <div id="page-loader">
         <div class="win98-loader-logo">
