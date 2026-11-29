@@ -513,7 +513,7 @@
   will-change: transform;
 }
 @media (prefers-color-scheme: dark) {
-  .el-wallpaper { background-image: url('../../images/background-dark.jpeg'); }
+  .el-wallpaper { background-image: url('../../images/background-dark.webp'); }
 }
 @keyframes el-wallpaper-drift {
   from { transform: scale(1.02) translate3d(-1.2%, 0.8%, 0); }

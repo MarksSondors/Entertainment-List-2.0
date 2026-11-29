@@ -12,7 +12,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --wallpaper: url('../images/background-dark.jpeg');
+    --wallpaper: url('../images/background-dark.webp');
   }
 }
 
