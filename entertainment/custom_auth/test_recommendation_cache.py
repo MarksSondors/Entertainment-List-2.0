@@ -169,6 +169,36 @@ class RecommendationCacheTests(TestCase):
         self.assertEqual(t1.json(), t2.json())
         self.assertEqual(s_cls.return_value.get_popular_shows.call_count, 1)
 
+    def test_popular_rows_carry_imdb_and_the_viewers_own_state(self):
+        """TMDB's list is shared and cached; IMDb and seen/watchlist are added per viewer."""
+        from custom_auth.models import Watchlist
+
+        cache.clear()
+        self.movie.imdb_rating = '8.3'
+        self.movie.save(update_fields=['imdb_rating'])
+        fake = {'results': [
+            {'id': self.movie.tmdb_id, 'title': 'Cached Movie', 'popularity': 9, 'poster_path': '/a.jpg'},
+            {'id': 123456789, 'title': 'Not On Site', 'popularity': 8, 'poster_path': '/b.jpg'},
+        ]}
+        other = get_user_model().objects.create_user(username='other', email='o@example.test', password='x')
+        Watchlist.objects.create(user=other, content_type=ContentType.objects.get_for_model(Movie), object_id=self.movie.pk)
+        self._review()
+
+        with patch('movies.views.MoviesService') as m_cls:
+            m_cls.return_value.get_popular_movies.return_value = fake
+            self.client.force_login(self.user)
+            mine = self.client.get('/movies/popular/', secure=True).json()
+            self.client.force_login(other)
+            theirs = self.client.get('/movies/popular/', secure=True).json()
+        self.assertEqual(m_cls.return_value.get_popular_movies.call_count, 1)
+
+        self.assertEqual(mine[0]['imdb_rating'], 8.3)
+        self.assertEqual(mine[0]['viewer_state'], 'seen')
+        self.assertEqual(theirs[0]['viewer_state'], 'watchlist', "one viewer's state must not be cached for another")
+        self.assertIsNone(mine[1]['imdb_rating'])
+        self.assertIsNone(mine[1]['viewer_state'])
+        self.assertEqual(mine[0]['poster_path'], 'https://image.tmdb.org/t/p/w342/a.jpg')
+
     def test_tvshow_and_game_recommendations_are_cached(self):
         from games.models import Game
         from tvshows.models import TVShow

@@ -2,7 +2,6 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 from . import views
 from .views import TMDBTVSearchView, TVShowViewSet, PopularTVShowsView, TaskStatusView
-from django.views.decorators.cache import cache_page
 
 router = DefaultRouter()
 router.register(r'', TVShowViewSet, basename='tvshows')
@@ -13,7 +12,7 @@ urlpatterns = [
     # API endpoints
     path('recommendations/', views.tv_show_recommendations, name='tv_show_recommendations'),
     path('search/', TMDBTVSearchView.as_view(), name='tmdb_tv_search'),
-    path('popular/', cache_page(60*60)(PopularTVShowsView.as_view()), name='popular_tv_shows'),
+    path('popular/', PopularTVShowsView.as_view(), name='popular_tv_shows'),  # per viewer; TMDB list cached in the view
     path('images/', views.TVShowImagesView.as_view(), name='tv_show_images'),
     path('watchlist/', views.WatchlistTVShow.as_view(), name='watchlist_tv_show'),
     path('task-status/', TaskStatusView.as_view(), name='task-status'),

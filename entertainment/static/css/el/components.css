@@ -935,7 +935,7 @@
 
 .el-cw-more b { font-size: 20px; line-height: 1; }
 
-/* ---------- Recommended For You (Discover) ----------
+/* ---------- Recommended For You and Popular Now (Discover) ----------
    Tabs over the Continue Watching card row (.el-card-row is the same row, any window).
    Under the title: line 1 the For-you chip (movies) or IMDb (TV); line 2 IMDb and the
    year. A line is one 16px row; whatever doesn't fit wraps out of sight (the year goes
@@ -961,6 +961,8 @@
 
 .el-rec-line .el-chip { line-height: 16px; }
 .el-rec-imdb b { font-weight: 700; color: var(--el-text); }
+.el-pop-state { color: var(--el-text); }
+.el-pop-state.is-seen { font-weight: 700; color: var(--el-success-text); }
 
 .el-rec-add { min-height: 32px; padding: 0 4px; font-size: 12px; }
 .el-rec-add[aria-pressed="true"] { color: var(--el-success-text); }

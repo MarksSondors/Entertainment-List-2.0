@@ -1,0 +1,197 @@
+{% load static %}
+
+<!-- Popular Now: TMDB's popular movies and TV shows, one tab each, as the Recommended For You
+     card row. IMDb's rating is shown only for titles already on the site (TMDB's score is not
+     mixed in); "Seen" / "On watchlist" is the viewer's own state. Data: /movies/popular/ and
+     /tvshows/popular/ (custom_auth/services/popular_present.py). Styles: .el-rec-* and .el-pop-*
+     in static/css/el/components.css. -->
+<div class="window el-rec el-pop" id="popularSection">
+    <div class="title-bar">
+        <div class="title-bar-text">Popular Now</div>
+        <div class="title-bar-controls">
+            <button type="button" aria-label="Minimize"></button>
+            <button type="button" aria-label="Maximize"></button>
+            <button type="button" aria-label="Close"></button>
+        </div>
+    </div>
+    <div class="window-body el-rec-body">
+        <div class="el-tabs" id="pop-tabs" role="tablist" aria-label="Popular">
+            <button type="button" class="el-tab" role="tab" id="pop-tab-movies" data-type="movies" aria-selected="true" aria-controls="pop-panel">Movies</button>
+            <button type="button" class="el-tab" role="tab" id="pop-tab-tv" data-type="tv" aria-selected="false" aria-controls="pop-panel" tabindex="-1">TV</button>
+        </div>
+        <div class="el-tab-panel" id="pop-panel" role="tabpanel" aria-labelledby="pop-tab-movies">
+            <div class="el-card-row" id="popularRow" role="list" aria-busy="true"></div>
+        </div>
+    </div>
+    <div class="status-bar">
+        <div class="status-bar-field" id="pop-status">Popular on TMDB right now</div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const root = document.getElementById('popularSection');
+    if (!root) return;
+
+    const NO_POSTER = "{% static 'images/no-poster.png' %}";
+    const TYPES = {
+        movies: { endpoint: '/movies/popular/',  url: item => `/movies/${item.id}/`,
+                  title: item => item.title, year: item => item.release_date },
+        tv:     { endpoint: '/tvshows/popular/', url: item => `/tvshows/${item.id}/`,
+                  title: item => item.name,  year: item => item.first_air_date },
+    };
+    const tabList = document.getElementById('pop-tabs');
+    const panel = document.getElementById('pop-panel');
+    const row = document.getElementById('popularRow');
+    const results = {};
+    let current = 'movies';
+    let controller = null;
+
+    tabList.addEventListener('click', event => {
+        const tab = event.target.closest('.el-tab');
+        if (tab && tab.dataset.type !== current) show(tab.dataset.type);
+    });
+    tabList.addEventListener('keydown', event => {
+        const tabs = Array.from(tabList.querySelectorAll('.el-tab'));
+        const index = tabs.indexOf(document.activeElement);
+        if (index < 0) return;
+        const next = { ArrowRight: tabs[(index + 1) % tabs.length], ArrowLeft: tabs[(index - 1 + tabs.length) % tabs.length],
+                       Home: tabs[0], End: tabs[tabs.length - 1] }[event.key];
+        if (!next) return;
+        event.preventDefault();
+        next.focus();
+        next.click();
+    });
+
+    show('movies');
+
+    function show(type) {
+        current = type;
+        tabList.querySelectorAll('.el-tab').forEach(tab => {
+            const selected = tab.dataset.type === type;
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            if (selected) panel.setAttribute('aria-labelledby', tab.id);
+        });
+        row.scrollLeft = 0;
+        if (results[type]) render(results[type], type);
+        else load(type);
+    }
+
+    function load(type) {
+        if (controller) controller.abort();
+        controller = new AbortController();
+        const mine = controller;
+        skeleton();
+        fetch(TYPES[type].endpoint, { credentials: 'same-origin', signal: mine.signal })
+            .then(response => {
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return response.json();
+            })
+            .then(data => {
+                if (mine !== controller) return;
+                controller = null;
+                results[type] = Array.isArray(data) ? data : [];
+                if (current === type) render(results[type], type);
+            })
+            .catch(error => {
+                if (error.name === 'AbortError') return;
+                console.error(`Error fetching popular ${type}:`, error);
+                if (mine !== controller) return;
+                controller = null;
+                if (current === type) message("Couldn't load the popular list.", 'Retry', () => load(type));
+            });
+    }
+
+    function render(data, type) {
+        row.textContent = '';
+        row.setAttribute('aria-busy', 'false');
+        if (!data.length) { message('Nothing to show right now.'); return; }
+        data.slice(0, 15).forEach(item => row.appendChild(card(item, type)));
+    }
+
+    function card(item, type) {
+        const spec = TYPES[type];
+        const title = spec.title(item) || '';
+        const a = el('a', 'el-card');
+        a.href = spec.url(item);
+        const img = el('img', 'el-card-pic');
+        img.src = item.poster_path || NO_POSTER;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.addEventListener('error', function onError() {
+            img.removeEventListener('error', onError);
+            img.src = NO_POSTER;
+        });
+        a.appendChild(img);
+
+        const body = el('span', 'el-card-body');
+        body.appendChild(el('span', 'el-card-title', title));
+        // Line 1: IMDb (only when the title is on the site) and the year. Line 2: the viewer's state.
+        const first = el('span', 'el-rec-line');
+        const second = el('span', 'el-rec-line');
+        const imdb = Number(item.imdb_rating);
+        const hasImdb = item.imdb_rating !== null && item.imdb_rating !== undefined && Number.isFinite(imdb) && imdb > 0;
+        if (hasImdb) {
+            const span = el('span', 'el-rec-imdb');
+            span.appendChild(document.createTextNode('IMDb '));
+            span.appendChild(el('b', '', imdb.toFixed(1)));
+            first.appendChild(span);
+        }
+        const year = String(spec.year(item) || '').slice(0, 4);
+        if (year) first.appendChild(el('span', 'el-rec-year', year));
+        if (item.viewer_state === 'seen') second.appendChild(el('span', 'el-pop-state is-seen', '✓ Seen'));
+        else if (item.viewer_state === 'watchlist') second.appendChild(el('span', 'el-pop-state', 'On watchlist'));
+        body.appendChild(first);
+        body.appendChild(second);
+        a.appendChild(body);
+
+        const state = item.viewer_state === 'seen' ? 'seen' : item.viewer_state === 'watchlist' ? 'on your watchlist' : '';
+        a.setAttribute('aria-label', [title, hasImdb ? `IMDb ${imdb.toFixed(1)}` : '', year, state].filter(Boolean).join(', '));
+
+        const wrap = el('div', 'el-rec-item');
+        wrap.setAttribute('role', 'listitem');
+        wrap.appendChild(a);
+        return wrap;
+    }
+
+    function skeleton() {
+        row.textContent = '';
+        row.setAttribute('aria-busy', 'true');
+        for (let i = 0; i < 4; i++) {
+            const item = el('div', 'el-rec-item el-rec-skeleton');
+            item.setAttribute('aria-hidden', 'true');
+            const c = el('span', 'el-card');
+            c.appendChild(el('span', 'el-card-pic'));
+            const body = el('span', 'el-card-body');
+            body.appendChild(el('span', 'el-rec-bar'));
+            body.appendChild(el('span', 'el-rec-bar is-short'));
+            c.appendChild(body);
+            item.appendChild(c);
+            row.appendChild(item);
+        }
+    }
+
+    function message(text, action, onAction) {
+        row.textContent = '';
+        row.setAttribute('aria-busy', 'false');
+        const box = el('div', 'el-rec-message');
+        box.appendChild(el('span', '', text));
+        if (action) {
+            const button = el('button', 'el-btn', action);
+            button.type = 'button';
+            button.addEventListener('click', onAction);
+            box.appendChild(button);
+        }
+        row.appendChild(box);
+    }
+
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+})();
+</script>

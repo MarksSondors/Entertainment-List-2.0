@@ -786,17 +786,18 @@ class PopularTVShowsView(APIView):
     def get(self, request):
         from django.core.cache import cache
 
-        cache_key = 'tmdb_popular_tvshows_v1'
-        cached = cache.get(cache_key)
-        if cached is not None:
-            return Response(cached, status=status.HTTP_200_OK)
+        from custom_auth.services.popular_present import with_library
 
-        popular_shows = TVShowsService().get_popular_shows()
-        popular_shows = sorted(popular_shows['results'], key=lambda x: x['popularity'], reverse=True)[:10]
-        for show in popular_shows:
-            show['poster_path'] = f"https://image.tmdb.org/t/p/w500{show['poster_path']}"
-        cache.set(cache_key, popular_shows, 1800)
-        return Response(popular_shows, status=status.HTTP_200_OK)
+        cache_key = 'tmdb_popular_tvshows_v2'
+        popular_shows = cache.get(cache_key)
+        if popular_shows is None:
+            popular_shows = TVShowsService().get_popular_shows()
+            popular_shows = sorted(popular_shows['results'], key=lambda x: x['popularity'], reverse=True)[:10]
+            for show in popular_shows:
+                show['poster_path'] = tmdb_size(f"https://image.tmdb.org/t/p/original{show['poster_path']}", 'poster') if show.get('poster_path') else None
+            cache.set(cache_key, popular_shows, 1800)
+        # the shared list plus this viewer's library state (IMDb rating, seen / watchlist)
+        return Response(with_library(TVShow, popular_shows, request.user), status=status.HTTP_200_OK)
     
 class TVShowImagesView(APIView):
     authentication_classes = [SessionAuthentication, BasicAuthentication]

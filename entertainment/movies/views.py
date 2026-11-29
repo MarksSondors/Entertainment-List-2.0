@@ -439,17 +439,18 @@ class PopularMoviesView(APIView):
     def get(self, request):
         from django.core.cache import cache
 
-        cache_key = 'tmdb_popular_movies_v1'
-        cached = cache.get(cache_key)
-        if cached is not None:
-            return Response(cached, status=status.HTTP_200_OK)
+        from custom_auth.services.popular_present import with_library
 
-        popular_movies = MoviesService().get_popular_movies()
-        popular_movies = sorted(popular_movies['results'], key=lambda x: x['popularity'], reverse=True)[:10]
-        for movie in popular_movies:
-            movie['poster_path'] = f"https://image.tmdb.org/t/p/w500{movie['poster_path']}"
-        cache.set(cache_key, popular_movies, 1800)
-        return Response(popular_movies, status=status.HTTP_200_OK)
+        cache_key = 'tmdb_popular_movies_v2'
+        popular_movies = cache.get(cache_key)
+        if popular_movies is None:
+            popular_movies = MoviesService().get_popular_movies()
+            popular_movies = sorted(popular_movies['results'], key=lambda x: x['popularity'], reverse=True)[:10]
+            for movie in popular_movies:
+                movie['poster_path'] = tmdb_size(f"https://image.tmdb.org/t/p/original{movie['poster_path']}", 'poster') if movie.get('poster_path') else None
+            cache.set(cache_key, popular_movies, 1800)
+        # the shared list plus this viewer's library state (IMDb rating, seen / watchlist)
+        return Response(with_library(Movie, popular_movies, request.user), status=status.HTTP_200_OK)
     
 class MovieImagesView(APIView):
     authentication_classes = [SessionAuthentication, BasicAuthentication]
