@@ -468,6 +468,13 @@
         }
 
         .wt-actions-body { padding-top: 0; min-height: 0; }
+        /* The quick-pick dialog no longer uses .qp-actions; Watch Together still does. */
+        #wtDialog .qp-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+        @media (max-width: 560px) {
+            #wtDialog .qp-actions { display: grid; grid-template-columns: 1fr 1fr; }
+            #wtDialog .qp-actions .qp-btn { min-height: 40px; white-space: normal; text-align: center; }
+            #wtDialog .qp-actions .qp-btn-primary { grid-column: 1 / -1; }
+        }
 
         /* The results pane is the only row allowed to flex; the action strip
            keeps its natural height, so the status bar can never clip it. */
