@@ -80,13 +80,14 @@ document.addEventListener('DOMContentLoaded', function () {
     const OPTS = ['all', ...KEYS];
     const ADDABLE = KEYS.filter(k => TYPES[k].open);
     const info = k => k === 'all' ? ALL : TYPES[k];
-    const STORE = 'el-search-type';
+    const STORE = 'el-search-type';   // no longer written; cleared so an old pick doesn't linger
     const PER_GROUP = 3;          // rows per type under "All types"; the rest behind "Show all"
     const DEBOUNCE_MS = 300;
 
+    // Every visit starts on All types (a ?type= link can still pick one); the last pick isn't kept.
     let type = new URLSearchParams(location.search).get('type');
-    if (!OPTS.includes(type)) { try { type = localStorage.getItem(STORE); } catch (e) { type = null; } }
     if (!OPTS.includes(type)) type = 'all';
+    try { localStorage.removeItem(STORE); } catch (e) { /* private mode */ }
     let last = null;              // last response: {query, groups, counts, count}
     let timer = null, controller = null, seq = 0, active = -1;
 
@@ -138,11 +139,9 @@ document.addEventListener('DOMContentLoaded', function () {
         options.forEach(o => o.setAttribute('aria-selected', String(o.dataset.type === type)));
         showCounts(!!last);
     }
-    function choose(k, remember = true) {
+    function choose(k) {
         if (!OPTS.includes(k)) return;
         type = k; showType();
-        // only a pick in Look in is remembered; "Show all" and "Found in" links are one-offs
-        if (remember) { try { localStorage.setItem(STORE, k); } catch (e) { /* private mode */ } }
         const q = input.value.trim();
         if (q) performSearch(q, type);      // same query: redraws from the last response
         else input.focus();
@@ -228,7 +227,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (counts[k] > PER_GROUP) {
                     const more = el('button', 'el-link-button el-search-more', `Show all ${counts[k]} ${TYPES[k].nouns}`);
                     more.type = 'button';
-                    more.addEventListener('click', () => choose(k, false));
+                    more.addEventListener('click', () => choose(k));
                     list.append(more);
                 }
             }
@@ -248,7 +247,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                 el('span', 'el-result-meta', `${counts[k]} match${counts[k] === 1 ? '' : 'es'}`));
                     b.append(el('span', 'el-search-jump-icon'), body, el('span', 'el-search-jump-go', '›'));
                     b.firstChild.append(icon(k, 32));
-                    b.addEventListener('click', () => choose(k, false));
+                    b.addEventListener('click', () => choose(k));
                     list.append(b);
                 }
             }
