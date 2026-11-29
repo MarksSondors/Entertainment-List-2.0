@@ -44,6 +44,15 @@ def build_for_user(recommender, user) -> int:
     return len(predictions)
 
 
+def get_for_user(user_id: int) -> dict:
+    """Every cached prediction for a user, ``{tmdb_id: rating}``; empty when none or Redis is down."""
+    try:
+        return cache.get(_key(user_id)) or {}
+    except Exception:  # never break a page over Redis
+        logger.warning("predicted ratings cache unavailable", exc_info=True)
+        return {}
+
+
 def get_for_movie(user_id: int, tmdb_id) -> float | None:
     """Cached prediction for one movie, or None (not computed yet, or cache down)."""
     try:

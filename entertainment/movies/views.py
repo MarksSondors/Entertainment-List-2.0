@@ -863,15 +863,17 @@ class MovieTaskStatusView(APIView):
 @login_required
 def random_unwatched_movie(request):
     """No-JS fallback for "Random Movie": redirect to the pick from quick_picks."""
-    pick = quick_picks.pick_random_movie(request.user)
+    pick = (quick_picks.pick_random_movie(request.user)
+            or quick_picks.pick_random_movie(request.user, source=quick_picks.SOURCE_ANY))
     if pick is None:
         return redirect('discover_page')
     return redirect('movie_page', movie_id=pick.movie.tmdb_id)
 
 @login_required
 def shortest_watchlist_movie(request):
-    """No-JS fallback for "Quickest Watch": redirect to the shortest unwatched watchlist movie."""
-    pick = quick_picks.pick_quickest_movie(request.user)
+    """No-JS fallback for "Quickest Watch": the dialog's default pick, any length when nothing fits."""
+    pick = (quick_picks.pick_quickest_movie(request.user)
+            or quick_picks.pick_quickest_movie(request.user, minutes=0))
     if pick is None:
         return redirect('watchlist_page')
     return redirect('movie_page', movie_id=pick.movie.tmdb_id)
@@ -880,17 +882,19 @@ def shortest_watchlist_movie(request):
 def quick_pick(request):
     """JSON for the Discover preview dialog.
 
-    Query params: ``mode`` (``quickest`` | ``random``) and ``exclude`` — comma
-    separated movie ids already shown this session, so "Roll again" /
-    "Next shortest" never repeat until the pool is exhausted.
+    Query params: ``mode`` (``quickest`` | ``random``); ``time`` (quickest:
+    90 | 120 | 0 minutes, default 90); ``from`` (random: watchlist | foryou |
+    any, default foryou); ``exclude`` — comma separated movie ids already shown
+    this session, so "Next" never repeats until the pool is exhausted.
     """
     mode = request.GET.get('mode', '')
     if mode not in quick_picks.MODES:
         return JsonResponse({'error': 'mode must be "quickest" or "random"'}, status=400)
+    option = request.GET.get('time') if mode == quick_picks.MODE_QUICKEST else request.GET.get('from')
     exclude_ids = quick_picks.parse_exclude_ids(request.GET.get('exclude'))
-    pick = quick_picks.pick_movie(mode, request.user, exclude_ids)
+    pick = quick_picks.pick_movie(mode, request.user, exclude_ids, option)
     if pick is None:
-        return JsonResponse({'mode': mode, 'movie': None, 'reason': 'No released movies to pick from yet.'})
+        return JsonResponse({'mode': mode, 'movie': None, 'reason': quick_picks.empty_reason(mode, option)})
     return JsonResponse(quick_picks.serialize_pick(pick, request.user))
 
 @login_required

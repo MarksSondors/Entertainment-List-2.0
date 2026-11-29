@@ -1241,7 +1241,7 @@
 /* Kept from the old genre template, which set this for every window on Discover (modals
    included) on phones. Same specificity; Discover only. Removing it is a separate change. */
 @media (max-width: 768px) {
-  :where(body:has(#genreSection)) .window-body { padding: 4px !important; }
+  :where(body:has(#genreSection)) .window-body:not(.qp-body) { padding: 4px !important; }
 }
 
 @media (prefers-reduced-motion: reduce) { .el-genre-tile.is-skeleton { animation: none; } }

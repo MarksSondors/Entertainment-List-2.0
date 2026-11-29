@@ -121,9 +121,11 @@
         </div>
     </div>
 
-    <!-- Quick pick preview (Quickest Watch / Random Movie) -->
+    <!-- Quickest Watch / Random Movie. The choice row on top, one movie, why it was picked, and
+         three buttons that are the same in both modes and every state (loaded, picking, error,
+         nothing found): they are disabled, never moved, renamed or hidden. -->
     <div class="qp-backdrop" id="quickPickDialog" hidden>
-        <div class="window qp-window" role="dialog" aria-modal="true" aria-labelledby="qpTitle" aria-describedby="qpReason">
+        <div class="window qp-window" role="dialog" aria-modal="true" aria-labelledby="qpTitle" aria-describedby="qpWhy">
             <div class="title-bar">
                 <div class="title-bar-text qp-title-text">
                     <img src="" alt="" class="qp-title-icon" id="qpTitleIcon">
@@ -135,25 +137,12 @@
             </div>
             <div class="window-body qp-body">
                 {% csrf_token %}
-                <div class="qp-state qp-loading" id="qpLoading" role="status">
-                    <img src="{% static 'images/win98/hourglass.png' %}" alt="" class="qp-hourglass" onerror="this.remove()">
-                    <span id="qpLoadingText">Picking a movie…</span>
+                <div class="qp-seg" role="group" aria-labelledby="qpSegLabel">
+                    <span class="qp-seg-label" id="qpSegLabel">I have:</span>
+                    <span class="qp-seg-group" id="qpSegGroup"></span>
                 </div>
-                <div class="qp-state qp-error" id="qpError" hidden role="alert">
-                    <p id="qpErrorText">Couldn't load a pick.</p>
-                    <div class="qp-actions">
-                        <button type="button" class="qp-btn" id="qpRetry">Try Again</button>
-                        <a href="#" class="qp-btn" id="qpFallback">Open Directly</a>
-                    </div>
-                </div>
-                <div class="qp-state qp-empty" id="qpEmpty" hidden>
-                    <p id="qpEmptyText">Nothing to pick from yet.</p>
-                    <div class="qp-actions">
-                        <a href="{% url 'watchlist_page' %}" class="qp-btn">Open Watchlist</a>
-                    </div>
-                </div>
-                <div class="qp-result" id="qpResult" hidden>
-                    <div class="qp-layout">
+                <div class="qp-card" id="qpCard">
+                    <div class="qp-layout is-hidden" id="qpResult">
                         <a class="qp-poster-link" id="qpPosterLink" href="#" tabindex="-1" aria-hidden="true">
                             <span class="qp-poster-frame">
                                 <img id="qpPoster" alt="" width="150" height="225" decoding="async">
@@ -163,20 +152,21 @@
                         <div class="qp-info">
                             <h3 class="qp-name" id="qpName"></h3>
                             <p class="qp-meta" id="qpMeta"></p>
-                            <p class="qp-score" id="qpScore"></p>
-                            <ul class="qp-chips" id="qpChips" aria-label="Genres and countries"></ul>
+                            <p class="qp-scores" id="qpScores"></p>
                             <p class="qp-desc" id="qpDesc"></p>
-                            <p class="qp-state-line" id="qpStateLine"></p>
                         </div>
                     </div>
-                    <div class="qp-actions">
-                        <a href="#" class="qp-btn qp-btn-primary" id="qpOpen">Full Movie Page ↗</a>
-                        <button type="button" class="qp-btn" id="qpWatchlist" aria-pressed="false">+ Watchlist</button>
-                        <a href="#" class="qp-btn" id="qpWatched">Mark Watched</a>
-                        <button type="button" class="qp-btn" id="qpAgain">Roll Again</button>
-                        <button type="button" class="qp-btn" data-qp-close>Close</button>
+                    <div class="qp-state" id="qpState" role="status">
+                        <img src="{% static 'images/win98/hourglass.png' %}" alt="" class="qp-hourglass" id="qpStateIcon" onerror="this.remove()">
+                        <p id="qpStateText">Picking a movie…</p>
                     </div>
                 </div>
+                <p class="qp-why" id="qpWhy"></p>
+            </div>
+            <div class="qp-foot">
+                <a class="qp-btn qp-btn-primary" id="qpOpen">Open Movie</a>
+                <button type="button" class="qp-btn" id="qpWatchlist" aria-pressed="false" disabled>+ Watchlist</button>
+                <button type="button" class="qp-btn" id="qpAgain" disabled>Next ›</button>
             </div>
             <div class="status-bar">
                 <p class="status-bar-field qp-status" id="qpReason" aria-live="polite">Ready</p>
@@ -535,42 +525,88 @@
         const dialog = document.getElementById('quickPickDialog');
         if (!dialog) return;
         const endpoint = "{% url 'movie_quick_pick' %}";
-        const icons = {
-            quickest: "{% static 'images/icons/clock_0.png' %}",
-            random: "{% static 'images/icons/media_player_0.png' %}",
+        const MODES = {
+            quickest: {
+                title: 'Quickest Watch', icon: "{% static 'images/icons/clock_0.png' %}",
+                label: 'I have:', param: 'time', initial: '90',
+                options: [['90', '90 min'], ['120', '2 hours'], ['0', 'Any']],
+                picking: 'Finding your best match…',
+            },
+            random: {
+                title: 'Random Movie', icon: "{% static 'images/icons/media_player_0.png' %}",
+                label: 'From:', param: 'from', initial: 'foryou',
+                options: [['watchlist', 'Watchlist'], ['foryou', 'For you'], ['any', 'Anything']],
+                picking: 'Spinning the reel…',
+            },
         };
-        const labels = {
-            quickest: { title: 'Quickest Watch', again: 'Next Shortest', loading: 'Finding your shortest watch…' },
-            random: { title: 'Random Movie', again: 'Roll Again', loading: 'Spinning the reel…' },
-        };
+        const NO_POSTER = "{% static 'favicon/favicon-96x96.png' %}";
         const $ = (id) => document.getElementById(id);
         const els = {
-            loading: $('qpLoading'), loadingText: $('qpLoadingText'), error: $('qpError'), errorText: $('qpErrorText'),
-            empty: $('qpEmpty'), emptyText: $('qpEmptyText'), result: $('qpResult'), title: $('qpTitle'),
-            titleIcon: $('qpTitleIcon'), poster: $('qpPoster'), posterLink: $('qpPosterLink'), badge: $('qpRuntimeBadge'),
-            name: $('qpName'), meta: $('qpMeta'), score: $('qpScore'), chips: $('qpChips'), desc: $('qpDesc'),
-            stateLine: $('qpStateLine'), open: $('qpOpen'), watchlist: $('qpWatchlist'), watched: $('qpWatched'),
-            again: $('qpAgain'), retry: $('qpRetry'), fallback: $('qpFallback'), reason: $('qpReason'),
+            title: $('qpTitle'), titleIcon: $('qpTitleIcon'), segLabel: $('qpSegLabel'), seg: $('qpSegGroup'),
+            card: $('qpCard'), result: $('qpResult'), state: $('qpState'), stateIcon: $('qpStateIcon'), stateText: $('qpStateText'),
+            poster: $('qpPoster'), posterLink: $('qpPosterLink'), badge: $('qpRuntimeBadge'), name: $('qpName'),
+            meta: $('qpMeta'), scores: $('qpScores'), desc: $('qpDesc'), why: $('qpWhy'),
+            open: $('qpOpen'), watchlist: $('qpWatchlist'), again: $('qpAgain'), status: $('qpReason'),
         };
         const csrfToken = dialog.querySelector('input[name="csrfmiddlewaretoken"]')?.value || '';
-        const state = { mode: null, seen: [], current: null, trigger: null, request: 0, busy: false };
+        const state = { mode: null, option: null, seen: [], current: null, trigger: null, request: 0, loading: false, saving: false };
 
-        function show(which) {
-            ['loading', 'error', 'empty', 'result'].forEach((key) => { els[key].hidden = key !== which; });
+        function setStatus(text) { els.status.textContent = text; }
+
+        // The three buttons: same labels and places always; only enabled/disabled changes.
+        function paintButtons() {
+            const movie = state.current;
+            const ready = !!movie && !state.loading;
+            if (ready) els.open.href = movie.url; else els.open.removeAttribute('href');
+            els.open.setAttribute('aria-disabled', ready ? 'false' : 'true');
+            els.watchlist.disabled = !ready || state.saving;
+            els.watchlist.setAttribute('aria-pressed', movie && movie.on_watchlist ? 'true' : 'false');
+            els.watchlist.textContent = movie && movie.on_watchlist ? '✓ On Watchlist' : '+ Watchlist';
+            els.again.disabled = state.loading || state.empty;
         }
 
-        function setStatus(text) { els.reason.textContent = text; }
+        function paintSeg() {
+            const spec = MODES[state.mode];
+            els.segLabel.textContent = spec.label;
+            els.seg.replaceChildren(...spec.options.map(([value, text]) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'qp-seg-btn';
+                b.dataset.value = value;
+                b.textContent = text;
+                b.setAttribute('aria-pressed', value === state.option ? 'true' : 'false');
+                return b;
+            }));
+        }
 
-        function paintWatchlist() {
-            const movie = state.current;
-            if (!movie) return;
-            const disabled = movie.watched;
-            els.watchlist.disabled = disabled || state.busy;
-            els.watchlist.setAttribute('aria-pressed', movie.on_watchlist ? 'true' : 'false');
-            els.watchlist.textContent = movie.on_watchlist ? '✓ On Watchlist' : '+ Watchlist';
-            els.stateLine.textContent = movie.watched
-                ? 'You have already reviewed this one.'
-                : (movie.on_watchlist ? 'On your watchlist · not watched yet' : 'Not on your watchlist · not watched yet');
+        function showState(text, busy) {
+            els.stateIcon && (els.stateIcon.hidden = !busy);
+            els.stateText.textContent = text;
+            els.state.hidden = false;
+            els.result.classList.add('is-hidden');
+        }
+
+        function scoreNodes(movie) {
+            const nodes = [];
+            const add = (label, value) => {
+                const span = document.createElement('span');
+                span.append(label + ' ');
+                const b = document.createElement('b');
+                b.textContent = value.toFixed(1);
+                span.append(b);
+                nodes.push(span);
+            };
+            if (movie.imdb_rating) add('IMDb', movie.imdb_rating);
+            else if (movie.rating) add('TMDB', movie.rating);
+            if (movie.for_you != null) {
+                const chip = document.createElement('span');
+                const tone = movie.for_you >= 7 ? 'is-good' : movie.for_you >= 5 ? 'is-mid' : 'is-bad';
+                chip.className = 'el-chip el-chip-score ' + tone;
+                chip.title = 'How much we think you will like it, out of 10';
+                chip.textContent = 'For you ' + movie.for_you.toFixed(1);
+                nodes.push(chip);
+            }
+            return nodes;
         }
 
         function render(data) {
@@ -578,41 +614,41 @@
             state.current = movie;
             if (!state.seen.includes(movie.id)) state.seen.push(movie.id);
 
-            els.poster.src = movie.poster || "{% static 'favicon/favicon-96x96.png' %}";
-            els.poster.alt = movie.title + ' poster';
+            els.poster.src = movie.poster || NO_POSTER;
             els.poster.classList.toggle('qp-poster-missing', !movie.poster);
             els.posterLink.href = movie.url;
             els.badge.textContent = movie.runtime_display || '';
             els.badge.hidden = !movie.runtime_display;
             els.name.textContent = movie.title;
-            els.meta.textContent = ['Movie', movie.year, movie.runtime_display].filter(Boolean).join(' · ');
-            els.score.textContent = movie.rating != null ? '★ ' + movie.rating.toFixed(1) + ' TMDB' : '';
-            els.chips.replaceChildren(...movie.genres.concat(movie.countries).map((name) => {
-                const li = document.createElement('li');
-                li.textContent = name;
-                return li;
-            }));
+            els.meta.textContent = [movie.year, movie.runtime_display, movie.genres.join(', ')].filter(Boolean).join(' · ');
+            els.scores.replaceChildren(...scoreNodes(movie));
             els.desc.textContent = movie.description || '';
-            els.desc.hidden = !movie.description;
-            els.open.href = movie.url;
-            els.watched.href = movie.url + '?review=1';
-            paintWatchlist();
+            els.why.textContent = data.reason;
 
-            let status = data.reason;
-            if (data.wrapped) status = 'Seen them all — starting over. ' + status;
+            let status = state.mode === 'quickest'
+                ? `${data.position} of ${data.pool_size} · sorted by ${data.ranked_by === 'for_you' ? 'your match' : 'IMDb rating'}`
+                : 'Next picks another at random';
+            if (data.wrapped) status = 'Seen them all, starting over · ' + status;
             setStatus(status);
-            show('result');
-            els.open.focus({ preventScroll: true });
+            els.state.hidden = true;
+            els.result.classList.remove('is-hidden');
         }
 
         async function load() {
             const requestId = ++state.request;
-            const label = labels[state.mode];
-            els.loadingText.textContent = label.loading;
-            setStatus(label.loading);
-            show('loading');
-            els.again.disabled = true;
+            const spec = MODES[state.mode];
+            state.loading = true;
+            state.empty = false;
+            if (state.current && !els.result.classList.contains('is-hidden')) {
+                els.card.classList.add('is-busy');           // keep the card, dimmed
+            } else {
+                showState(spec.picking, true);
+            }
+            els.card.setAttribute('aria-busy', 'true');
+            setStatus('Picking…');
+            paintButtons();
             const params = new URLSearchParams({ mode: state.mode });
+            params.set(spec.param, state.option);
             if (state.seen.length) params.set('exclude', state.seen.join(','));
             try {
                 const response = await fetch(endpoint + '?' + params.toString(), {
@@ -624,32 +660,44 @@
                 const data = await response.json();
                 if (requestId !== state.request) return;
                 if (!data.movie) {
-                    els.emptyText.textContent = data.reason || 'Nothing to pick from yet.';
-                    setStatus('No movies available');
-                    show('empty');
-                    return;
+                    state.current = null;
+                    state.empty = true;
+                    showState(data.reason || 'Nothing to pick from yet.', false);
+                    els.why.textContent = '';
+                    setStatus('Nothing found');
+                } else {
+                    render(data);
                 }
-                render(data);
             } catch (err) {
                 if (requestId !== state.request) return;
-                els.errorText.textContent = "Couldn't load a pick right now. Check your connection and try again.";
+                state.current = null;
+                showState("Couldn't load a pick. Next tries again.", false);
+                els.why.textContent = '';
                 setStatus('Error');
-                show('error');
-                els.retry.focus({ preventScroll: true });
             } finally {
-                if (requestId === state.request) els.again.disabled = false;
+                if (requestId === state.request) {
+                    state.loading = false;
+                    els.card.classList.remove('is-busy');
+                    els.card.setAttribute('aria-busy', 'false');
+                    paintButtons();
+                    if (!dialog.contains(document.activeElement) || document.activeElement.disabled) {
+                        (els.open.hasAttribute('href') ? els.open : els.again).focus({ preventScroll: true });
+                    }
+                }
             }
         }
 
         function open(mode, trigger) {
-            if (state.mode !== mode) state.seen = [];
+            const spec = MODES[mode];
             state.mode = mode;
+            state.option = spec.initial;          // every open starts on the default choice
+            state.seen = [];
+            state.current = null;
             state.trigger = trigger;
-            const label = labels[mode];
-            els.title.textContent = label.title;
-            els.titleIcon.src = icons[mode];
-            els.again.textContent = label.again;
-            els.fallback.href = trigger.href;
+            els.title.textContent = spec.title;
+            els.titleIcon.src = spec.icon;
+            els.why.textContent = '';
+            paintSeg();
             dialog.hidden = false;
             document.body.classList.add('qp-open');
             load();
@@ -659,17 +707,18 @@
             if (dialog.hidden) return;
             dialog.hidden = true;
             state.request++;
+            state.loading = false;
             document.body.classList.remove('qp-open');
             if (state.trigger) state.trigger.focus({ preventScroll: true });
         }
 
         async function toggleWatchlist() {
             const movie = state.current;
-            if (!movie || movie.watched || state.busy) return;
+            if (!movie || state.saving || state.loading) return;
             const adding = !movie.on_watchlist;
-            state.busy = true;
+            state.saving = true;
             movie.on_watchlist = adding;
-            paintWatchlist();
+            paintButtons();
             try {
                 const response = await fetch('/movies/watchlist/', {
                     method: adding ? 'POST' : 'DELETE',
@@ -683,8 +732,8 @@
                 movie.on_watchlist = !adding;
                 setStatus("Couldn't update your watchlist. Please try again.");
             } finally {
-                state.busy = false;
-                paintWatchlist();
+                state.saving = false;
+                paintButtons();
             }
         }
 
@@ -695,15 +744,23 @@
                 open(trigger.dataset.quickPick, trigger);
             });
         });
+        els.seg.addEventListener('click', (event) => {
+            const b = event.target.closest('.qp-seg-btn');
+            if (!b || b.dataset.value === state.option) return;
+            state.option = b.dataset.value;
+            state.seen = [];
+            paintSeg();
+            els.seg.querySelector(`[data-value="${state.option}"]`).focus({ preventScroll: true });
+            load();
+        });
         dialog.querySelectorAll('[data-qp-close]').forEach((btn) => btn.addEventListener('click', close));
         dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
         els.again.addEventListener('click', load);
-        els.retry.addEventListener('click', load);
         els.watchlist.addEventListener('click', toggleWatchlist);
         els.poster.addEventListener('error', () => {
             if (els.poster.classList.contains('qp-poster-missing')) return;
             els.poster.classList.add('qp-poster-missing');
-            els.poster.src = "{% static 'favicon/favicon-96x96.png' %}";
+            els.poster.src = NO_POSTER;
         });
         document.addEventListener('keydown', (event) => {
             if (dialog.hidden) return;
@@ -759,11 +816,45 @@
             overflow-y: auto;
             font-size: 12px;
             color: var(--el-text);
-            min-height: 180px;
         }
 
+        /* Choice row: I have 90 min / 2 hours / Any, or From Watchlist / For you / Anything */
+        .qp-seg { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+        .qp-seg-label { flex: 0 0 auto; color: var(--el-muted); }
+        .qp-seg-group { display: flex; flex: 1 1 auto; min-width: 0; }
+        .qp-seg-btn {
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: 32px;
+            padding: 0 6px;
+            font: inherit;
+            color: var(--el-text);
+            background: var(--el-face);
+            border: none;
+            box-shadow: inset -1px -1px var(--el-edge), inset 1px 1px var(--el-highlight), inset -2px -2px var(--el-shadow), inset 2px 2px var(--el-face-light);
+            cursor: pointer;
+            touch-action: manipulation;
+            white-space: nowrap;
+            text-shadow: none;
+        }
+        .qp-seg-btn + .qp-seg-btn { margin-left: -1px; }
+        .qp-seg-btn[aria-pressed="true"] {
+            font-weight: bold;
+            background: var(--el-well);
+            box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-edge), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-shadow);
+        }
+        .qp-seg-btn:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -4px; }
+
+        /* The card and its states share one grid cell, so the window keeps its height
+           whether it shows a movie, the hourglass, an error or "nothing found". */
+        .qp-card { display: grid; min-height: 229px; }
+        .qp-card > * { grid-area: 1 / 1; }
+        .qp-card .is-hidden { visibility: hidden; }
+        .qp-card.is-busy .qp-layout { opacity: 0.45; cursor: progress; }
+
+        .qp-why { margin: 10px 0 0; min-height: 2.8em; line-height: 1.4; color: var(--el-muted); }
+
         .qp-state {
-            min-height: 180px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -772,7 +863,7 @@
             text-align: center;
         }
 
-        .qp-state[hidden], .qp-result[hidden] { display: none; }
+        .qp-state[hidden] { display: none; }
         .qp-state p { margin: 0; }
         .qp-hourglass { width: 32px; height: 32px; image-rendering: pixelated; border: none !important; box-shadow: none !important; }
 
@@ -819,19 +910,10 @@
         .qp-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 
         .qp-name { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
-        .qp-meta, .qp-state-line { margin: 0; color: var(--el-muted); }
-        .qp-score { margin: 0; font-weight: bold; }
-        .qp-score:empty { display: none; }
-
-        .qp-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-        .qp-chips:empty { display: none; }
-        .qp-chips li {
-            padding: 1px 6px;
-            font-size: 11px;
-            background: var(--el-face);
-            color: var(--el-text);
-            box-shadow: inset -1px -1px var(--el-shadow), inset 1px 1px var(--el-highlight);
-        }
+        .qp-meta { margin: 0; color: var(--el-muted); }
+        .qp-scores { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .qp-scores:empty { display: none; }
+        .qp-scores b { font-weight: bold; }
 
         .qp-desc {
             margin: 0;
@@ -845,8 +927,15 @@
 
         .qp-desc[hidden] { display: none; }
 
-        .qp-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-        .qp-state .qp-actions { justify-content: center; margin-top: 0; }
+        /* The three buttons, outside the scrolling body: Open Movie on top, Watchlist and Next below.
+           Same in both modes and every state; fixed widths so "✓ On Watchlist" never resizes anything. */
+        .qp-foot {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            padding: 0 12px 12px;
+        }
+        .qp-foot .qp-btn-primary { grid-column: 1 / -1; }
 
         .qp-btn {
             display: inline-flex;
@@ -871,7 +960,9 @@
         .qp-btn:active:not(:disabled),
         .qp-btn[aria-pressed="true"] { box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-edge), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-shadow); }
         .qp-btn:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -4px; }
-        .qp-btn:disabled { color: var(--el-disabled-text); cursor: default; }
+        .qp-btn:disabled,
+        .qp-btn[aria-disabled="true"] { color: var(--el-disabled-text); cursor: default; text-shadow: 1px 1px 0 var(--el-highlight); }
+        .qp-btn[aria-disabled="true"] { pointer-events: none; }
         /* the window's default button: the sign-in page's dark ring (.el-btn-primary) */
         .qp-btn-primary { font-weight: bold; outline: 1px solid var(--el-edge); outline-offset: -1px; }
 
@@ -891,10 +982,15 @@
             .qp-poster-frame { width: 104px; }
             .qp-name { font-size: 16px; }
             .qp-desc { -webkit-line-clamp: 3; line-clamp: 3; }
-            .qp-actions { display: grid; grid-template-columns: 1fr 1fr; }
-            .qp-actions .qp-btn { min-height: 40px; white-space: normal; text-align: center; }
-            .qp-actions .qp-btn-primary { grid-column: 1 / -1; }
-            .qp-state .qp-actions { display: flex; }
+            .qp-card { min-height: 160px; }
+            /* the site's phone .window-body padding (4px) would put text 7px from the edge;
+               match the button bar so text and buttons share one left/right edge */
+            #quickPickDialog .qp-body { padding: 10px 8px 10px; }
+            .qp-foot { padding: 0 8px 8px; }
+        }
+
+        @media (pointer: coarse) {
+            .qp-seg-btn, .qp-foot .qp-btn { min-height: 40px; }
         }
 
         @keyframes qp-sheet {
