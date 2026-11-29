@@ -453,7 +453,7 @@
     <style>
         /* Watch Together reuses the quick-pick window chrome; only these are new. */
         .wt-lead { margin: 0 0 8px; font-weight: bold; }
-        .wt-hint { margin: 8px 0 0; color: var(--text-muted); font-size: 11px; }
+        .wt-hint { margin: 8px 0 0; color: var(--el-muted); font-size: 11px; }
 
         .wt-members { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -464,17 +464,17 @@
             padding: 3px 8px 3px 5px;
             font-size: 12px;
             cursor: pointer;
-            background: var(--button-bg);
-            color: var(--button-text);
-            box-shadow: inset -1px -1px #808080, inset 1px 1px #fff;
+            background: var(--el-face);
+            color: var(--el-text);
+            box-shadow: inset -1px -1px var(--el-shadow), inset 1px 1px var(--el-highlight);
         }
 
         .wt-member input { margin: 0; }
 
         .wt-member:has(input:checked) {
-            background: #000080;
+            background: var(--el-selection);
             color: #fff;
-            box-shadow: inset 1px 1px #808080, inset -1px -1px #fff;
+            box-shadow: inset 1px 1px var(--el-shadow), inset -1px -1px var(--el-highlight);
         }
 
         .wt-actions-body { padding-top: 0; min-height: 0; }
@@ -496,8 +496,8 @@
             align-items: center;
             gap: 10px;
             padding: 4px;
-            background: var(--window-bg);
-            box-shadow: inset -1px -1px #fff, inset 1px 1px #808080;
+            background: var(--el-face);
+            box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-shadow);
             animation: wt-in 120ms ease-out both;
         }
 
@@ -506,20 +506,20 @@
             to { transform: none; opacity: 1; }
         }
 
-        .wt-poster { flex: 0 0 auto; width: 46px; height: 69px; display: block; background: var(--progress-bg); }
+        .wt-poster { flex: 0 0 auto; width: 46px; height: 69px; display: block; background: var(--el-well); }
         .wt-poster img { width: 100%; height: 100%; object-fit: cover; display: block; border: none !important; box-shadow: none !important; }
         .wt-poster img.wt-poster-missing { object-fit: none; image-rendering: pixelated; }
 
         .wt-info { flex: 1 1 auto; min-width: 0; }
-        .wt-name { font-weight: bold; font-size: 13px; color: var(--text-color); text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .wt-name { font-weight: bold; font-size: 13px; color: var(--el-text); text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .wt-name:hover, .wt-name:focus-visible { text-decoration: underline; }
-        .wt-meta { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .wt-reason { font-size: 11px; color: var(--text-color); margin-top: 2px; }
-        .wt-holdout { font-size: 11px; color: #a80000; margin-top: 1px; }
+        .wt-meta { font-size: 11px; color: var(--el-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .wt-reason { font-size: 11px; color: var(--el-text); margin-top: 2px; }
+        .wt-holdout { font-size: 11px; color: var(--el-danger-text); margin-top: 1px; }
 
         .wt-match { flex: 0 0 auto; text-align: center; min-width: 40px; }
-        .wt-match span { display: block; font-size: 17px; font-weight: bold; line-height: 1; color: #000080; }
-        .wt-match small { font-size: 10px; color: var(--text-muted); }
+        .wt-match span { display: block; font-size: 17px; font-weight: bold; line-height: 1; color: var(--el-link); }
+        .wt-match small { font-size: 11px; color: var(--el-muted); }
 
         @media (max-width: 520px) {
             .wt-reason { display: none; }
@@ -742,7 +742,6 @@
             max-height: calc(100dvh - 32px);
             display: flex;
             flex-direction: column;
-            box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf, inset -2px -2px #808080, inset 2px 2px #fff, 0 12px 32px rgba(0, 0, 0, 0.5);
             animation: qp-pop 140ms ease-out;
         }
 
@@ -759,7 +758,7 @@
             margin: 0;
             overflow-y: auto;
             font-size: 12px;
-            color: var(--text-color);
+            color: var(--el-text);
             min-height: 180px;
         }
 
@@ -786,8 +785,8 @@
             display: block;
             width: 150px;
             aspect-ratio: 2 / 3;
-            background: var(--progress-bg);
-            box-shadow: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+            background: var(--el-well);
+            box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-shadow), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-edge);
             padding: 2px;
         }
 
@@ -811,8 +810,8 @@
             font-size: 11px;
             font-weight: bold;
             color: #fff;
-            background: #000080;
-            border: 1px solid #fff;
+            background: var(--el-selection);
+            border: 1px solid var(--el-highlight);
         }
 
         .qp-runtime-badge[hidden] { display: none; }
@@ -820,7 +819,7 @@
         .qp-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 
         .qp-name { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
-        .qp-meta, .qp-state-line { margin: 0; color: var(--text-muted); }
+        .qp-meta, .qp-state-line { margin: 0; color: var(--el-muted); }
         .qp-score { margin: 0; font-weight: bold; }
         .qp-score:empty { display: none; }
 
@@ -829,9 +828,9 @@
         .qp-chips li {
             padding: 1px 6px;
             font-size: 11px;
-            background: var(--button-bg);
-            color: var(--button-text);
-            box-shadow: inset -1px -1px #808080, inset 1px 1px #fff;
+            background: var(--el-face);
+            color: var(--el-text);
+            box-shadow: inset -1px -1px var(--el-shadow), inset 1px 1px var(--el-highlight);
         }
 
         .qp-desc {
@@ -858,38 +857,27 @@
             padding: 0 12px;
             font-family: inherit;
             font-size: 12px;
-            color: var(--button-text);
+            color: var(--el-text);
             text-decoration: none;
-            background: var(--button-bg);
+            background: var(--el-face);
             border: none;
-            box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+            box-shadow: inset -1px -1px var(--el-edge), inset 1px 1px var(--el-highlight), inset -2px -2px var(--el-shadow), inset 2px 2px var(--el-face-light);
             cursor: pointer;
             touch-action: manipulation;
             white-space: nowrap;
         }
 
-        .qp-btn:hover { background: var(--button-hover); }
-        .qp-btn:active:not(:disabled) { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080; }
-        .qp-btn:focus-visible { outline: 1px dotted var(--text-color); outline-offset: -4px; }
-        .qp-btn:disabled { color: #808080; text-shadow: 1px 1px #fff; cursor: default; }
-        .qp-btn-primary { font-weight: bold; outline: 1px solid #0a0a0a; outline-offset: -1px; }
-        .qp-btn[aria-pressed="true"] { box-shadow: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080; }
+        .qp-btn:hover { background: var(--el-face-light); }
+        .qp-btn:active:not(:disabled),
+        .qp-btn[aria-pressed="true"] { box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-edge), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-shadow); }
+        .qp-btn:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -4px; }
+        .qp-btn:disabled { color: var(--el-disabled-text); cursor: default; }
+        /* the window's default button: the sign-in page's dark ring (.el-btn-primary) */
+        .qp-btn-primary { font-weight: bold; outline: 1px solid var(--el-edge); outline-offset: -1px; }
 
         .qp-status { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-        @media (prefers-color-scheme: dark) {
-            .qp-window {
-                background: var(--window-bg);
-                color: var(--text-color);
-                box-shadow: inset -1px -1px #1a1a1a, inset 1px 1px #6a6a6a, inset -2px -2px #2a2a2a, inset 2px 2px var(--border-light), 0 12px 32px rgba(0, 0, 0, 0.7);
-            }
-            .qp-btn, .qp-chips li { box-shadow: inset -1px -1px #1a1a1a, inset 1px 1px #6a6a6a, inset -2px -2px #2a2a2a, inset 2px 2px var(--border-light); }
-            .qp-btn:active:not(:disabled), .qp-btn[aria-pressed="true"] { box-shadow: inset -1px -1px #6a6a6a, inset 1px 1px #1a1a1a, inset -2px -2px var(--border-light), inset 2px 2px #2a2a2a; }
-            .qp-btn:disabled { color: #8a8a8a; text-shadow: none; }
-            .qp-btn-primary { outline-color: #e0e0e0; }
-            .qp-poster-frame { box-shadow: inset -1px -1px #6a6a6a, inset 1px 1px #1a1a1a; }
-            .qp-runtime-badge { background: #00a0a0; border-color: #1a1a1a; color: #000; }
-        }
+        /* Dark theme: the tokens above switch; no separate rules. */
 
         /* Phones: bottom sheet with a compact poster */
         @media (max-width: 560px) {
@@ -919,51 +907,24 @@
         }
     </style>
     <style>
-        /* Theme-adaptive CSS variables for discover page */
-        :root {
-            --bg-color: #c0c0c0;
-            --text-color: #000;
-            --text-muted: #666;
-            --border-dark: #808080;
-            --border-light: #dfdfdf;
-            --window-bg: #c0c0c0;
-            --button-bg: #c0c0c0;
-            --button-text: #000;
-            --button-hover: #e0e0e0;
-            --progress-bg: #fff;
-            --progress-bar: #008080;
-            --shadow-color: rgba(0,0,0,0.25);
-            --poster-border: #a0a0a0;
-        }
-
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --bg-color: #383838;
-                --text-color: #ffffff;
-                --text-muted: #b0b0b0;
-                --border-dark: #2a2a2a;
-                --border-light: #505050;
-                --window-bg: #404040;
-                --button-bg: #505050;
-                --button-text: #ffffff;
-                --button-hover: #606060;
-                --progress-bg: #2a2a2a;
-                --progress-bar: #00a0a0;
-                --shadow-color: rgba(0,0,0,0.5);
-                --poster-border: #606060;
-            }
-        }        /* Default content styles */
+        /* Discover's page frame: the pinned search bar and the content column. The palette is
+           el/tokens.css; windows, title bars and buttons are theme.css + el/components.css.
+           What stays here maps the windows Discover still draws the old way (the add-content
+           modals, the dialogs) onto the palette. */
         .pinned-search-wrapper {
             position: fixed;
             top: 0;
             left: 0;
             right: 0;
             z-index: 1000;
-            background: var(--bg-color);
-            border-bottom: 2px solid var(--border-dark);
-            box-shadow: 0 2px 4px var(--shadow-color);
+            background: var(--el-face);
+            border-bottom: 2px solid var(--el-shadow);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
             /* PWA safe area for iPhone notch/Dynamic Island */
             padding-top: env(safe-area-inset-top, 0px);
+        }
+        @media (prefers-color-scheme: dark) {
+            .pinned-search-wrapper { box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
         }
 
         .search-results-wrapper {
@@ -983,138 +944,80 @@
             padding-top: calc(var(--el-search-h, 120px) + 20px);
         }
 
-        /* Adjust padding for mobile */
         @media (max-width: 768px) {
             .search-results-wrapper {
                 padding-top: calc(90px + env(safe-area-inset-top, 0px)); /* Slightly more padding on mobile + safe area */
             }
-        }        .discover-section {
+        }
+
+        .discover-section {
             margin-bottom: 40px;
         }
 
-
-        .discover-section h2 {
-            font-family: 'MS Sans Serif', sans-serif;
-            font-size: 16px;
-            margin-bottom: 20px;
-            padding-bottom: 10px;
-            border-bottom: 2px solid var(--border-dark);
-            color: var(--text-color);
-        }
-
-        /* Movie of the Week Component Styles */
-        /* Window styling removed to use default 98.css styles */
-        .window {
-            background-color: var(--window-bg);
-        }
-
-        @media (prefers-color-scheme: dark) {
-            .title-bar {
-                background: linear-gradient(90deg, var(--win98-dark), var(--win98-light));
-            }
-        }
+        /* 98.css sets body text to #222 in both themes; windows use the palette's text colour. */
+        .window { background-color: var(--el-face); color: var(--el-text); }
 
         .window-body {
-            background-color: var(--window-bg);
-            color: var(--text-color);
+            background-color: var(--el-face);
+            color: var(--el-text);
             padding: 12px;
         }
 
+        /* Status bar: the sign-in page's (.el-status-bar). 98.css draws the field with
+           light-theme greys (pale edges in dark); the box-shadow reset removes them. */
         .status-bar {
-            border-top: 1px solid var(--border-dark);
-            background-color: var(--bg-color);
-            padding: 2px 4px;
-            font-size: 11px;
             display: flex;
-            justify-content: space-between;
             align-items: center;
+            gap: 2px;
+            padding: 2px;
+            margin: 0;
+            background-color: var(--el-face);
         }
 
         .status-bar-field {
-            border: 1px inset var(--bg-color);
-            padding: 2px 4px;
-            background-color: var(--bg-color);
-            color: var(--text-color);
-        }
-
-        .retro-btn {
-            border: 1px outset var(--button-bg);
-            background: var(--button-bg);
-            color: var(--button-text);
-            padding: 2px 8px;
-            font-family: 'MS Sans Serif', sans-serif;
+            flex: 1 1 auto;
+            min-width: 0;
+            margin: 0;
+            padding: 2px 7px;
             font-size: 11px;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-block;
-            transition: background-color 0.1s ease;
+            color: var(--el-text);
+            background-color: transparent;
+            border: 1px solid var(--el-shadow);
+            border-right-color: var(--el-highlight);
+            border-bottom-color: var(--el-highlight);
+            box-shadow: none;
+        }
+        .status-bar-field:last-child:not(:first-child) { flex: 0 0 auto; }
+
+        /* Posters in the add-content modals' previews keep their frame; Discover's own cards,
+           tiles and icons draw their own edges (this rule used to reach them too). */
+        :is(#movie-search-modal, #tv-show-search-modal, #game-search-modal, #book-search-modal) .window-body img {
+            border: 1px solid var(--el-shadow);
+            border-radius: 4px;
+            box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.25);
         }
 
-        .retro-btn:hover {
-            background: var(--button-hover);
-            color: var(--button-text);
-            text-decoration: none;
-        }
+        .window-body .text-muted { color: var(--el-muted) !important; }
 
-        .retro-btn:active {
-            border: 1px inset var(--button-bg);
-        }
+        .window-body a { color: var(--el-text); }
+        .window-body a:hover { color: var(--el-text); opacity: 0.8; }
 
+        /* Progress bars in the add-content modals (Bootstrap .progress) */
         .progress {
-            border: 1px inset var(--bg-color);
-            background-color: var(--progress-bg);
+            border: 1px solid var(--el-shadow);
+            border-right-color: var(--el-highlight);
+            border-bottom-color: var(--el-highlight);
+            background-color: var(--el-well);
             border-radius: 0;
             overflow: hidden;
         }
-
         .progress-bar {
             background-color: var(--progress-bar) !important;
+            color: #fff !important;
+            text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.5);
             transition: none;
             border-radius: 0;
             font-weight: bold;
-        }
-
-        /* Enhanced poster styling for dark mode */
-        .window-body img {
-            border: 1px solid var(--poster-border);
-            border-radius: 4px;
-            box-shadow: 1px 1px 3px var(--shadow-color);
-        }
-
-        /* Better text contrast in dark mode */
-        .window-body h5 {
-            color: var(--text-color);
-            font-weight: bold;
-        }
-
-        .window-body .text-muted {
-            color: var(--text-muted) !important;
-        }
-
-        /* Link styling for dark mode */
-        .window-body a {
-            color: var(--text-color);
-        }
-
-        .window-body a:hover {
-            color: var(--text-color);
-            opacity: 0.8;
-        }
-
-        /* Progress bar text visibility */
-        .progress-bar {
-            color: #ffffff !important;
-            text-shadow: 1px 1px 1px rgba(0,0,0,0.5);
-        }        /* Enhanced button styling for better dark mode appearance */
-        @media (prefers-color-scheme: dark) {
-            .retro-btn {
-                border-color: var(--border-light);
-                box-shadow: 1px 1px 1px rgba(0,0,0,0.3);
-            }
-            
-            .retro-btn:hover {
-                box-shadow: 1px 1px 2px rgba(0,0,0,0.4);
-            }
         }
 
     </style>
