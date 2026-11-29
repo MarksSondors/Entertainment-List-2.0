@@ -1255,23 +1255,38 @@ def get_current_community_pick_data():
     if current_pick:
         check_and_update_movie_status(current_pick)
 
-    current_pick = MovieOfWeekPick.objects.filter(status='active').first()
+    current_pick = MovieOfWeekPick.objects.filter(status='active').select_related('movie', 'suggested_by').first()
     
     if not current_pick:
         return None
 
+    movie = current_pick.movie
+    end = current_pick.end_date
+    watched = current_pick.watched_count
+    total = CustomUser.objects.all().count()
+    next_pick = (MovieOfWeekPick.objects.filter(status='queued').select_related('movie')
+                 .order_by('date_created').first())
+    runtime = movie.runtime or 0
     data = {
         'id': current_pick.id,
         'movie': {
-            'id': current_pick.movie.id,
-            'tmdb_id': current_pick.movie.tmdb_id,
-            'title': current_pick.movie.title,
-            'poster': current_pick.movie.poster,
+            'id': movie.id,
+            'tmdb_id': movie.tmdb_id,
+            'title': movie.title,
+            'poster': movie.poster,
+            'year': movie.release_date.year if movie.release_date else None,
+            'runtime': f'{runtime // 60}h {runtime % 60}m' if runtime >= 60 else (f'{runtime}m' if runtime else ''),
+            'imdb_rating': movie.imdb_rating,
         },
         'suggested_by': current_pick.suggested_by.username,
-        'watched_count': current_pick.watched_count,
-        'total_users': CustomUser.objects.all().count(),
-        'end_date': current_pick.end_date.strftime('%b %d, %Y'),
+        'reason': (current_pick.suggestion_reason or '').strip(),
+        'watched_count': watched,
+        'total_users': total,
+        'progress': round(watched / total * 100) if total else 0,
+        'end_date': end.strftime('%b %d, %Y') if end else '',
+        'end_day': f'{end:%a} {end.day} {end:%b}' if end else '',
+        'days_left': (end - timezone.localdate()).days if end else None,
+        'next_title': next_pick.movie.title if next_pick else None,
     }
     
     return data

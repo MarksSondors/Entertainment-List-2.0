@@ -1,253 +1,57 @@
-{% load static %}
+{% load static media_images %}
 
-<!-- Community Movie of the Week Component -->
-<div class="window" style="width: 100%; max-width: 100%;">
+<!-- Community Movie of the Week: the current pick with its facts, the suggester's reason and
+     how many have watched it; or a one-line "suggest one". Data: get_current_community_pick_data
+     (movies/views.py). Styles: .el-motw-* in static/css/el/components.css. -->
+<div class="window el-motw" id="communityPickSection">
     <div class="title-bar">
         <div class="title-bar-text">Community Movie of the Week</div>
         <div class="title-bar-controls">
-            <button aria-label="Minimize"></button>
-            <button aria-label="Maximize"></button>
-            <button aria-label="Close"></button>
+            <button type="button" aria-label="Minimize"></button>
+            <button type="button" aria-label="Maximize"></button>
+            <button type="button" aria-label="Close"></button>
         </div>
     </div>
-    <div class="window-body community-body">
-        {% if community_pick %}
-            <div class="community-content">
-                <div class="poster-wrapper">
-                    <a href="/movies/{{ community_pick.movie.tmdb_id }}" style="text-decoration:none; display: block; height: 100%;">
-                        <img src="{% if community_pick.movie.poster %}{{ community_pick.movie.poster|tmdb:'poster_lg' }}{% else %}{% static 'images/no-poster.png' %}{% endif %}" 
-                             alt="{{ community_pick.movie.title }}" 
-                             class="community-poster">
-                    </a>
-                </div>
-                <div class="info-wrapper">
-                    <h5 class="movie-title">{{ community_pick.movie.title }}</h5>
-                    <p class="suggested-by">
-                        Suggested by {{ community_pick.suggested_by }}
-                    </p>
-                    <div class="stats-container">
-                        <div class="win98-progress">
-                            {% widthratio community_pick.watched_count community_pick.total_users 100 as progress_width %}
-                            <div class="win98-progress-bar" style="width: {% if progress_width %}{{ progress_width }}{% else %}0{% endif %}%;"></div>
-                        </div>
-                        <div class="progress-text">{{ community_pick.watched_count }} watchers</div>
-                        
-                        <div class="actions-row">
-                            <span class="end-date">Ends: {{ community_pick.end_date }}</span>
-                            <a href="{% url 'community_page' %}" class="win98-btn-link">
-                                <button class="win98-btn">Join Discussion</button>
-                            </a>
-                        </div>
-                    </div>
+    {% if community_pick %}
+    {% with pick=community_pick movie=community_pick.movie %}
+    <div class="window-body el-motw-body">
+        <div class="el-motw-main">
+            <a href="/movies/{{ movie.tmdb_id }}/" tabindex="-1" aria-hidden="true">
+                <img class="el-motw-poster" src="{% if movie.poster %}{{ movie.poster|tmdb:'poster' }}{% else %}{% static 'images/no-poster.png' %}{% endif %}" alt="" decoding="async">
+            </a>
+            <div class="el-motw-info">
+                <a class="el-motw-title" href="/movies/{{ movie.tmdb_id }}/">{{ movie.title }}</a>
+                <span class="el-motw-meta">{% if movie.year %}{{ movie.year }}{% endif %}{% if movie.year and movie.runtime %} · {% endif %}{{ movie.runtime }}{% if movie.imdb_rating %}{% if movie.year or movie.runtime %} · {% endif %}IMDb <b>{{ movie.imdb_rating|floatformat:1 }}</b>{% endif %}</span>
+                {% if pick.reason %}
+                <p class="el-motw-quote"><b>{{ pick.suggested_by }}:</b> <q>{{ pick.reason }}</q></p>
+                {% else %}
+                <p class="el-motw-quote">Suggested by <b>{{ pick.suggested_by }}</b></p>
+                {% endif %}
+                <div class="el-motw-progress">
+                    <span class="el-motw-progress-label">
+                        <span>{{ pick.watched_count }} of {{ pick.total_users }} watched</span>
+                        {% if pick.days_left is not None %}<b>{% if pick.days_left <= 0 %}ends today{% elif pick.days_left == 1 %}1 day left{% else %}{{ pick.days_left }} days left{% endif %}</b>{% endif %}
+                    </span>
+                    <span class="el-progress" role="progressbar" aria-label="Watched by {{ pick.watched_count }} of {{ pick.total_users }}"
+                          aria-valuemin="0" aria-valuemax="{{ pick.total_users }}" aria-valuenow="{{ pick.watched_count }}"><i style="width: {{ pick.progress }}%"></i></span>
                 </div>
             </div>
-        {% else %}
-            <div class="empty-state">
-                <p>No active movie currently selected.</p>
-                <a href="{% url 'community_page' %}" class="win98-btn-link">
-                    <button class="win98-btn">Suggest a Movie</button>
-                </a>
-            </div>
-        {% endif %}
+        </div>
+        <div class="el-motw-actions">
+            <a class="el-btn" href="{% url 'movie_week_discussion' pick.id %}">Discussion</a>
+            <a class="el-btn" href="{% url 'community_page' %}">Suggest the next one</a>
+        </div>
     </div>
     <div class="status-bar">
-        <div class="status-bar-field">Watch together with the community</div>
-        <div class="status-bar-field" style="width: auto;">
-            <a href="{% url 'community_page' %}" class="community-link">Join Movie Club</a>
+        <div class="status-bar-field">{% if pick.end_day %}Ends {{ pick.end_day }} · {% endif %}next: {% if pick.next_title %}{{ pick.next_title }}{% else %}none queued{% endif %}</div>
+    </div>
+    {% endwith %}
+    {% else %}
+    <div class="window-body el-motw-body">
+        <div class="el-motw-empty">
+            <p>No movie this week.</p>
+            <a class="el-btn" href="{% url 'community_page' %}">Suggest a movie</a>
         </div>
     </div>
+    {% endif %}
 </div>
-
-<style>
-    .community-body {
-        padding: 8px;
-        background-color: var(--window-bg);
-    }
-
-    .community-link {
-        color: inherit;
-        text-decoration: none;
-        font-size: 11px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        height: 100%;
-    }
-
-    .community-link:hover {
-        text-decoration: underline;
-    }
-
-    .community-content {
-        display: flex;
-        align-items: flex-start;
-        gap: 12px;
-    }
-
-    .poster-wrapper {
-        flex-shrink: 0;
-        width: 110px; /* Optimized for Desktop */
-        /* Win98 "Raised" look for poster container */
-        background-color: var(--window-bg);
-        box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
-        padding: 2px;
-    }
-
-    .community-poster {
-        width: 100%;
-        height: auto;
-        display: block;
-    }
-
-    .info-wrapper {
-        flex-grow: 1;
-        min-width: 0; /* Prevent flex overflow */
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-    }
-
-    .movie-title {
-        font-size: 18px;
-        font-weight: bold;
-        margin: 0 0 6px 0;
-        font-family: 'MS Sans Serif', sans-serif;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .suggested-by {
-        font-size: 13px;
-        color: var(--text-color);
-        margin: 0 0 10px 0;
-    }
-
-    /* Win98 Progress Bar */
-    .win98-progress {
-        height: 20px;
-        background: #fff;
-        border-top: 1px solid #808080;
-        border-left: 1px solid #808080;
-        border-right: 1px solid #fff;
-        border-bottom: 1px solid #fff;
-        box-shadow: inset 1px 1px 0 #000;
-        position: relative;
-        margin-bottom: 6px;
-    }
-
-    .win98-progress-bar {
-        height: 100%;
-        background-color: #000080; /* Classic blue */
-    }
-
-    .progress-text {
-        font-size: 12px;
-        text-align: center;
-        margin-bottom: 10px;
-    }
-
-    .actions-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-
-    .end-date {
-        font-size: 12px;
-    }
-
-    /* Win98 Button Styles */
-    .win98-btn {
-        font-family: 'MS Sans Serif', sans-serif;
-        font-size: 12px;
-        padding: 4px 12px;
-        background: #c0c0c0;
-        border: none;
-        box-shadow: inset -1px -1px #000, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
-        color: #000;
-        cursor: pointer;
-    }
-
-    .win98-btn:active {
-        box-shadow: inset -1px -1px #fff, inset 1px 1px #000, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
-        padding: 5px 11px 3px 13px; /* Shift text */
-    }
-
-    .win98-btn.small-btn {
-        padding: 2px 6px;
-    }
-    
-    .win98-btn-link {
-        text-decoration: none;
-        display: inline-block;
-    }
-
-    .empty-state {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 24px 12px;
-        text-align: center;
-        min-height: 140px;
-    }
-
-    .empty-state p {
-        margin-bottom: 16px;
-    }
-
-    /* Tablet Responsive */
-    @media (max-width: 768px) {
-        .poster-wrapper {
-            width: 90px;
-        }
-        
-        .movie-title {
-            font-size: 16px;
-        }
-        
-        .win98-btn {
-            padding: 4px 8px;
-        }
-    }
-
-    /* Mobile Responsive */
-    @media (max-width: 480px) {
-        .community-body {
-            padding: 4px;
-        }
-
-        .poster-wrapper {
-            width: 70px;
-        }
-
-        .movie-title {
-            font-size: 15px;
-        }
-
-        .suggested-by {
-            font-size: 12px;
-            margin-bottom: 6px;
-        }
-
-        .progress-text {
-            margin-bottom: 6px;
-        }
-
-        .actions-row {
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 6px;
-        }
-        
-        .win98-btn {
-            width: 100%;
-            padding: 6px;
-        }
-        
-        .end-date {
-            font-size: 11px;
-        }
-    }
-</style>

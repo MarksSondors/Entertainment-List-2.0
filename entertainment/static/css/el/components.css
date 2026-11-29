@@ -997,6 +997,115 @@
   .el-rec-add { min-height: 40px; }
 }
 
+/* ---------- Community Movie of the Week (Discover) ----------
+   Poster + facts, the suggester's reason, a labelled "N of M watched" bar, two buttons,
+   the end date and what's queued in the status bar. Empty: one line and a button. */
+
+.el-motw-body { padding: 8px; }
+
+.el-motw-main {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.el-motw-poster {
+  display: block;
+  width: 96px;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  background: var(--el-well);
+  border: 1px solid;
+  border-color: var(--el-card-hi) var(--el-card-lo) var(--el-card-lo) var(--el-card-hi);
+}
+
+.el-motw-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+.el-motw-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--el-text) !important;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.el-motw-title:hover { text-decoration: underline; }
+
+.el-motw-meta { font-size: 12px; line-height: 16px; color: var(--el-muted); }
+.el-motw-meta b { color: var(--el-text); }
+
+.el-motw-quote {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--el-text);
+  overflow-wrap: anywhere;
+}
+
+.el-motw-quote q { font-style: italic; }
+
+.el-motw-progress { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.el-motw-progress .el-progress { height: 14px; }
+
+.el-motw-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--el-text);
+}
+
+/* the default blue blocks are faint on the dark well; the link blue reads at 7:1 */
+@media (prefers-color-scheme: dark) {
+  .el-motw-progress .el-progress > i {
+    background: repeating-linear-gradient(90deg, var(--el-link) 0 5px, transparent 5px 7px);
+  }
+}
+
+.el-motw-actions { display: flex; gap: 6px; margin-top: 8px; }
+
+.el-motw-actions .el-btn,
+.el-motw-empty .el-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--el-text);
+  text-align: center;
+  text-decoration: none;
+}
+
+.el-motw-actions .el-btn { flex: 1 1 0; min-width: 0; }
+
+.el-motw-empty { display: flex; align-items: center; gap: 10px; }
+.el-motw-empty p { flex: 1 1 auto; margin: 0; font-size: 13px; line-height: 17px; color: var(--el-text); }
+.el-motw-empty .el-btn { flex: 0 0 auto; }
+
+@media (min-width: 841px) {
+  .el-motw-main { grid-template-columns: 120px minmax(0, 1fr); }
+  .el-motw-poster { width: 120px; }
+  .el-motw-actions { max-width: 420px; }
+}
+
+@media (pointer: coarse) {
+  .el-motw-actions .el-btn,
+  .el-motw-empty .el-btn { min-height: 40px; }
+}
+
 /* ---------- Tabs (Win98 property-sheet tabs) ----------
    <div class="el-tabs" role="tablist"> of <button class="el-tab" role="tab" aria-selected>,
    then <div class="el-tab-panel" role="tabpanel">. The selected tab is taller and sits over
