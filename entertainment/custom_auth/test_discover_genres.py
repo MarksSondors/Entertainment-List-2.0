@@ -15,7 +15,7 @@ LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMem
 
 @override_settings(CACHES=LOCMEM_CACHE, SECURE_SSL_REDIRECT=False)
 class DiscoverGenresTests(TestCase):
-    """Discover's "Browse by Genre": counts per genre and the viewer's own six."""
+    """Discover's "Browse by Genre": counts per genre for the viewer."""
 
     def setUp(self):
         self.drama, self.horror, self.talk = (Genre.objects.create(name=n) for n in ('Drama', 'Horror', 'Talk'))
@@ -54,15 +54,9 @@ class DiscoverGenresTests(TestCase):
         self.assertEqual((by_name['Talk']['titles'], by_name['Talk']['unseen']), (0, 0))
         self.assertEqual([g['name'] for g in data['genres']], ['Drama', 'Horror', 'Talk'], 'biggest first')
 
-    def test_yours_is_the_genres_the_viewer_reviews_most(self):
-        self._review(self.movies[0])
-        self._review(self.show)
-        self.assertEqual(self._get()['yours'], [self.horror.id, self.drama.id])
-
-    def test_no_reviews_means_no_personal_genres(self):
+    def test_no_reviews_means_everything_is_unseen(self):
         data = self._get()
-        self.assertEqual(data['yours'], [])
-        self.assertEqual(len(data['genres']), 3)
+        self.assertEqual([(g['titles'], g['unseen']) for g in data['genres']], [(3, 3), (2, 2), (0, 0)])
 
     def test_the_list_is_the_same_on_every_load(self):
         self.assertEqual(self._get(), self._get())

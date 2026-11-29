@@ -1,6 +1,6 @@
-<!-- Browse by Genre: the six genres the viewer reviews most as picture tiles, each with how
-     many of its titles they haven't seen; the rest behind a "More genres" fold, biggest first.
-     Someone with no reviews gets the six biggest. Genres with one title or none are left out.
+<!-- Browse by Genre: six genres picked at random on every visit as picture tiles, each with
+     how many of its titles the viewer hasn't seen; Shuffle picks six others; every genre is
+     behind the "All genres" fold, biggest first. Genres with one title or none are left out.
      Data: discover_genres (custom_auth/views.py). Styles: .el-genre-* in el/components.css. -->
 <div class="window el-genre" id="genreSection">
     <div class="title-bar">
@@ -12,12 +12,15 @@
         </div>
     </div>
     <div class="window-body el-genre-body">
-        <p class="el-genre-label" id="genreLabel">Your genres</p>
+        <div class="el-genre-head">
+            <p class="el-genre-label" id="genreLabel">Pick a genre</p>
+            <button type="button" class="el-btn el-genre-shuffle" id="genreShuffle" hidden>Shuffle</button>
+        </div>
         <div class="el-genre-tiles" id="genreTiles" role="list" aria-labelledby="genreLabel" aria-busy="true">
             {% for i in "123456" %}<span class="el-genre-tile is-skeleton" aria-hidden="true"></span>{% endfor %}
         </div>
         <details class="el-genre-more" id="genreMore" hidden>
-            <summary id="genreMoreLabel">More genres</summary>
+            <summary id="genreMoreLabel">All genres</summary>
             <div class="el-genre-grid" id="genreGrid" role="list"></div>
         </details>
     </div>
@@ -38,8 +41,10 @@
     const tiles = document.getElementById('genreTiles');
     const more = document.getElementById('genreMore');
     const grid = document.getElementById('genreGrid');
-    const label = document.getElementById('genreLabel');
+    const shuffleButton = document.getElementById('genreShuffle');
     const status = document.getElementById('genreStatus');
+    let pool = [];
+    let shown = [];
 
     load();
 
@@ -61,36 +66,45 @@
     }
 
     function render(data) {
-        const genres = (data.genres || []).filter(g => g.titles >= MIN_TITLES);
-        const byId = new Map(genres.map(g => [g.id, g]));
-        const yours = (data.yours || []).map(id => byId.get(id)).filter(Boolean);
-        const personal = yours.length > 0;
-        const top = (personal ? yours.concat(genres.filter(g => !yours.includes(g))) : genres).slice(0, SHOWN);
-        const rest = genres.filter(g => !top.includes(g));
-
-        label.textContent = personal ? 'Your genres' : 'Biggest genres';
-        status.textContent = personal ? 'Your genres: the ones you review most' : 'Biggest genres on the site';
-        tiles.textContent = '';
+        pool = (data.genres || []).filter(g => g.titles >= MIN_TITLES);   // biggest first
         tiles.setAttribute('aria-busy', 'false');
-        if (!genres.length) {
+        if (!pool.length) {
+            tiles.textContent = '';
             tiles.appendChild(el('p', 'el-genre-empty', 'No genres yet.'));
             return;
         }
-        top.forEach(g => tiles.appendChild(tile(g, personal)));
-
-        if (rest.length) {
-            document.getElementById('genreMoreLabel').textContent = `More genres (${rest.length})`;
-            rest.forEach(g => grid.appendChild(button(g)));
-            more.hidden = false;
+        shuffle();
+        if (pool.length > SHOWN) {
+            shuffleButton.hidden = false;
+            shuffleButton.addEventListener('click', shuffle);
         }
+        document.getElementById('genreMoreLabel').textContent = `All genres (${pool.length})`;
+        pool.forEach(g => grid.appendChild(button(g)));
+        more.hidden = false;
+        status.textContent = pool.length > SHOWN ? `${SHOWN} of ${pool.length} genres, picked at random` : `${pool.length} genres`;
     }
 
-    function tile(genre, personal) {
+    // Six at random, never the same six twice in a row when there are enough to choose from.
+    function shuffle() {
+        const last = new Set(shown.map(g => g.id));
+        const fresh = pool.filter(g => !last.has(g.id));
+        const from = fresh.length >= SHOWN ? fresh : pool;
+        const pick = from.slice();
+        for (let i = pick.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pick[i], pick[j]] = [pick[j], pick[i]];
+        }
+        shown = pick.slice(0, SHOWN);
+        tiles.textContent = '';
+        shown.forEach(g => tiles.appendChild(tile(g)));
+    }
+
+    function tile(genre) {
         const a = el('a', 'el-genre-tile');
         a.href = href(genre.id);
         a.setAttribute('role', 'listitem');
-        const count = personal ? `${genre.unseen} unseen` : `${genre.titles} titles`;
-        a.setAttribute('aria-label', `${genre.name}, ${personal ? genre.unseen + ' you haven\'t seen' : genre.titles + ' titles'}`);
+        const count = `${genre.unseen} unseen`;
+        a.setAttribute('aria-label', `${genre.name}, ${genre.unseen} you haven't seen`);
         if (genre.background_image) {
             const img = el('img');
             img.src = genre.background_image;

@@ -529,8 +529,7 @@ def discover_genres(request):
     """
     Genres for Discover's "Browse by Genre": every genre, biggest first, each with
     the number of movies + TV shows on the site and how many of those the viewer
-    has not reviewed yet. `yours` lists the six genres the viewer reviews most
-    (empty for someone with no reviews; the page then shows the six biggest).
+    has not reviewed yet. The page picks six at random for its tiles.
     """
     genres = list(
         Genre.objects.annotate(
@@ -566,12 +565,7 @@ def discover_genres(request):
         })
     genres_data.sort(key=lambda g: (-g['titles'], g['name']))
 
-    yours = sorted(
-        (g for g in genres_data if seen.get(g['id'])),
-        key=lambda g: (-seen[g['id']], -g['titles'], g['name']),
-    )[:6]
-
-    return JsonResponse({'genres': genres_data, 'yours': [g['id'] for g in yours]})
+    return JsonResponse({'genres': genres_data})
 
 @login_required
 def browse_by_genre(request):

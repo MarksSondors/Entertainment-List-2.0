@@ -1138,12 +1138,15 @@
 }
 
 /* ---------- Browse by Genre (Discover) ----------
-   Six picture tiles (the viewer's most-reviewed genres, "N unseen"), then a "More genres"
+   Six picture tiles picked at random ("N unseen") with a Shuffle button, then an "All genres"
    fold of raised buttons with title counts. Tile text is white on a dark scrim over the
    picture in both themes; a genre without a picture gets a dark face so the text still reads. */
 
 .el-genre-body { padding: 6px; }
-.el-genre-label { margin: 2px 2px 6px; font-size: 12px; font-weight: 700; color: var(--el-text); }
+.el-genre-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+.el-genre-label { margin: 0 2px; font-size: 12px; font-weight: 700; color: var(--el-text); }
+.el-genre .el-genre-shuffle { min-width: 0; min-height: 28px; padding: 0 10px; font-size: 12px; }
+@media (pointer: coarse) { .el-genre .el-genre-shuffle { min-height: 36px; } }
 
 .el-genre-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 @media (min-width: 841px) { .el-genre-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
@@ -1171,7 +1174,8 @@
   background: linear-gradient(transparent, rgba(0, 0, 0, .82));
   text-shadow: 0 1px 2px #000;
 }
-.el-genre-tile-text b { display: block; overflow: hidden; font-size: 13px; line-height: 15px; white-space: nowrap; text-overflow: ellipsis; }
+/* long names ("Action & Adventure") wrap to a second line instead of losing their end */
+.el-genre-tile-text b { display: -webkit-box; overflow: hidden; font-size: 13px; line-height: 15px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .el-genre-tile-text small { display: block; font-size: 11px; line-height: 14px; opacity: .9; }
 .el-genre-tile:focus-visible { outline: 2px solid var(--el-focus); outline-offset: 1px; }
 .el-genre-tile.is-skeleton {
