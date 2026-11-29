@@ -961,6 +961,7 @@
 
 .el-rec-line .el-chip { line-height: 16px; }
 .el-rec-imdb b { font-weight: 700; color: var(--el-text); }
+.el-rec-tmdb b { font-weight: 700; color: var(--el-text); }
 .el-pop-state { color: var(--el-text); }
 .el-pop-state.is-seen { font-weight: 700; color: var(--el-success-text); }
 
