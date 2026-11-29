@@ -174,9 +174,10 @@
         </div>
     </div>
 
-    <!-- "What should we watch tonight?" group picker -->
+    <!-- Watch Together: the quick-pick pattern for a group. Who's in on top, one movie everyone
+         should like, each person's score, and the same three fixed buttons. -->
     <div class="qp-backdrop" id="wtDialog" hidden>
-        <div class="window qp-window" role="dialog" aria-modal="true" aria-labelledby="wtTitle">
+        <div class="window qp-window" role="dialog" aria-modal="true" aria-labelledby="wtTitle" aria-describedby="wtWhy">
             <div class="title-bar">
                 <div class="title-bar-text qp-title-text">
                     <img src="{% static 'images/win98/network_television.png' %}" alt="" class="qp-title-icon">
@@ -187,40 +188,45 @@
                 </div>
             </div>
             <div class="window-body qp-body">
-                <div id="wtSetup">
-                    <p class="wt-lead">Who's watching?</p>
-                    <div class="wt-members" id="wtMembers" role="group" aria-label="Who's watching">
+                <div class="wt-people" role="group" aria-labelledby="wtPeopleLabel">
+                    <span class="qp-seg-label" id="wtPeopleLabel">Who's in:</span>
+                    {% if group_members %}
+                    <span class="wt-chips" id="wtMembers" style="--wt-cols: {% if group_members|length > 4 %}4{% else %}{{ group_members|length }}{% endif %}">
                         {% for member in group_members %}
-                        <label class="wt-member">
-                            <input type="checkbox" value="{{ member.id }}"{% if member.id == request.user.id %} checked{% endif %}>
-                            <span>{{ member.username }}</span>
-                        </label>
-                        {% empty %}
-                        <p class="wt-hint">Nobody has rated anything yet, so there is no taste to match on.</p>
+                        <button type="button" class="qp-seg-btn" data-member="{{ member.id }}" aria-pressed="{% if member.id == request.user.id %}true{% else %}false{% endif %}">{{ member.username }}</button>
                         {% endfor %}
+                    </span>
+                    {% else %}
+                    <span class="wt-chips" id="wtMembers"></span>
+                    {% endif %}
+                </div>
+                <div class="qp-card" id="wtCard">
+                    <div class="qp-layout is-hidden" id="wtResult">
+                        <a class="qp-poster-link" id="wtPosterLink" href="#" tabindex="-1" aria-hidden="true">
+                            <span class="qp-poster-frame">
+                                <img id="wtPoster" alt="" width="150" height="225" decoding="async">
+                                <span class="qp-runtime-badge" id="wtRuntimeBadge"></span>
+                            </span>
+                        </a>
+                        <div class="qp-info">
+                            <h3 class="qp-name" id="wtName"></h3>
+                            <p class="qp-meta" id="wtMeta"></p>
+                            <p class="qp-scores" id="wtScores"></p>
+                            <p class="wt-who" id="wtWho" aria-label="Each person's predicted rating"></p>
+                            <p class="qp-desc" id="wtDesc"></p>
+                        </div>
                     </div>
-                    <p class="wt-hint">Only people who have rated movies or shows can change the ranking.</p>
+                    <div class="qp-state" id="wtState" role="status">
+                        <img src="{% static 'images/win98/hourglass.png' %}" alt="" class="qp-hourglass" id="wtStateIcon" onerror="this.remove()">
+                        <p id="wtStateText">{% if group_members %}Finding something everyone will like…{% else %}Nobody has rated anything yet, so there is no taste to match.{% endif %}</p>
+                    </div>
                 </div>
-                <div class="qp-state qp-loading" id="wtLoading" hidden role="status">
-                    <img src="{% static 'images/win98/hourglass.png' %}" alt="" class="qp-hourglass" onerror="this.remove()">
-                    <span id="wtLoadingText">Finding something everyone will sit through…</span>
-                </div>
-                <div class="qp-state qp-error" id="wtError" hidden role="alert">
-                    <p id="wtErrorText">Couldn't load a suggestion.</p>
-                </div>
-                <div class="qp-state qp-empty" id="wtEmpty" hidden>
-                    <p id="wtEmptyText">Nothing to suggest.</p>
-                </div>
-                <div id="wtResults" hidden>
-                    <ol class="wt-results" id="wtList"></ol>
-                </div>
+                <p class="qp-why" id="wtWhy"></p>
             </div>
-            <div class="window-body qp-body wt-actions-body">
-                <div class="qp-actions">
-                    <button type="button" class="qp-btn qp-btn-primary" id="wtFind">Find something</button>
-                    <button type="button" class="qp-btn" id="wtAgain" hidden>Show more</button>
-                    <button type="button" class="qp-btn" data-wt-close>Close</button>
-                </div>
+            <div class="qp-foot">
+                <a class="qp-btn qp-btn-primary" id="wtOpen" aria-disabled="true">Open Movie</a>
+                <button type="button" class="qp-btn" id="wtWatchlist" aria-pressed="false" disabled>+ Watchlist</button>
+                <button type="button" class="qp-btn" id="wtNext" disabled>Next ›</button>
             </div>
             <div class="status-bar">
                 <p class="status-bar-field qp-status" id="wtStatus" aria-live="polite">Ready</p>
@@ -233,166 +239,227 @@
         const dialog = document.getElementById('wtDialog');
         if (!dialog) return;
         const endpoint = "{% url 'watch_together' %}";
+        const viewer = "{{ request.user.username|escapejs }}";
+        const NO_POSTER = "{% static 'favicon/favicon-96x96.png' %}";
+        const BATCH = 8;
         const $ = (id) => document.getElementById(id);
         const els = {
-            setup: $('wtSetup'), members: $('wtMembers'), loading: $('wtLoading'), loadingText: $('wtLoadingText'),
-            error: $('wtError'), errorText: $('wtErrorText'), empty: $('wtEmpty'), emptyText: $('wtEmptyText'),
-            results: $('wtResults'), list: $('wtList'), find: $('wtFind'), again: $('wtAgain'),
-            status: $('wtStatus'),
+            members: $('wtMembers'), card: $('wtCard'), result: $('wtResult'), state: $('wtState'),
+            stateIcon: $('wtStateIcon'), stateText: $('wtStateText'), poster: $('wtPoster'),
+            posterLink: $('wtPosterLink'), badge: $('wtRuntimeBadge'), name: $('wtName'), meta: $('wtMeta'),
+            scores: $('wtScores'), who: $('wtWho'), desc: $('wtDesc'), why: $('wtWhy'),
+            open: $('wtOpen'), watchlist: $('wtWatchlist'), next: $('wtNext'), status: $('wtStatus'),
         };
-        const state = { seen: [], request: 0, trigger: null };
+        const csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value || '';
+        const state = { queue: [], shown: [], current: null, position: 0, pool: 0, request: 0,
+                        loading: false, saving: false, empty: true, trigger: null, timer: null };
 
-        function show(which) {
-            ['setup', 'loading', 'error', 'empty', 'results'].forEach((key) => { els[key].hidden = key !== which; });
+        const setStatus = (text) => { els.status.textContent = text; };
+        const selected = () => [...els.members.querySelectorAll('[data-member][aria-pressed="true"]')].map((b) => b.dataset.member);
+
+        function paintButtons() {
+            const movie = state.current;
+            const ready = !!movie && !state.loading;
+            if (ready) els.open.href = movie.url; else els.open.removeAttribute('href');
+            els.open.setAttribute('aria-disabled', ready ? 'false' : 'true');
+            els.watchlist.disabled = !ready || state.saving;
+            els.watchlist.setAttribute('aria-pressed', movie && movie.on_watchlist ? 'true' : 'false');
+            els.watchlist.textContent = movie && movie.on_watchlist ? '✓ On Watchlist' : '+ Watchlist';
+            els.next.disabled = state.loading || state.empty;
         }
 
-        function setStatus(text) { els.status.textContent = text; }
-
-        function selectedIds() {
-            return [...els.members.querySelectorAll('input:checked')].map((input) => input.value);
+        function showState(text, busy) {
+            if (els.stateIcon) els.stateIcon.hidden = !busy;
+            els.stateText.textContent = text;
+            els.state.hidden = false;
+            els.result.classList.add('is-hidden');
+            els.why.textContent = '';
         }
 
-        function posterFallback(img) {
-            img.addEventListener('error', () => {
-                img.classList.add('wt-poster-missing');
-                img.src = "{% static 'favicon/favicon-96x96.png' %}";
-            }, { once: true });
+        function chip(text, value, title) {
+            const span = document.createElement('span');
+            const tone = value >= 7 ? 'is-good' : value >= 5 ? 'is-mid' : 'is-bad';
+            span.className = 'el-chip el-chip-score ' + tone;
+            span.title = title;
+            span.textContent = text;
+            return span;
         }
 
-        function renderRow(pick, index) {
-            const li = document.createElement('li');
-            li.className = 'wt-row';
-
-            const link = document.createElement('a');
-            link.className = 'wt-poster';
-            link.href = pick.url;
-            link.tabIndex = -1;
-            link.setAttribute('aria-hidden', 'true');
-            const img = document.createElement('img');
-            img.alt = '';
-            img.width = 46;
-            img.height = 69;
-            // Eager on purpose: the rows are inserted while the results pane is
-            // still hidden, and a lazy image in this dialog never starts loading.
-            img.src = pick.poster || "{% static 'favicon/favicon-96x96.png' %}";
-            posterFallback(img);
-            link.appendChild(img);
-
-            const info = document.createElement('div');
-            info.className = 'wt-info';
-            const name = document.createElement('a');
-            name.className = 'wt-name';
-            name.href = pick.url;
-            name.textContent = pick.title;
-            const meta = document.createElement('div');
-            meta.className = 'wt-meta';
-            meta.textContent = [pick.year, pick.runtime_display, pick.genres.join(', ')].filter(Boolean).join(' · ');
-            const reason = document.createElement('div');
-            reason.className = 'wt-reason';
-            reason.textContent = pick.reason;
-            info.append(name, meta, reason);
-
-            if (pick.weakest && pick.weakest.score < 0) {
-                const holdout = document.createElement('div');
-                holdout.className = 'wt-holdout';
-                holdout.textContent = pick.weakest.username + ' is lukewarm on this';
-                info.append(holdout);
-            }
-
-            const match = document.createElement('div');
-            match.className = 'wt-match';
-            match.title = 'Combined taste score across everyone selected';
-            const score = document.createElement('span');
-            score.textContent = pick.match;
-            const label = document.createElement('small');
-            label.textContent = 'match';
-            match.append(score, label);
-
-            li.append(link, info, match);
-            li.style.animationDelay = index * 40 + 'ms';
-            return li;
+        function scoreLine(label, value) {
+            const span = document.createElement('span');
+            span.append(label + ' ');
+            const b = document.createElement('b');
+            b.textContent = value.toFixed(1);
+            span.append(b);
+            return span;
         }
 
-        async function load({ append }) {
-            const members = selectedIds();
-            if (!members.length) {
-                setStatus('Pick at least one person.');
-                show('setup');
+        function render(pick) {
+            state.current = pick;
+            state.position += 1;
+            els.poster.src = pick.poster || NO_POSTER;
+            els.poster.classList.toggle('qp-poster-missing', !pick.poster);
+            els.posterLink.href = pick.url;
+            els.badge.textContent = pick.runtime_display || '';
+            els.badge.hidden = !pick.runtime_display;
+            els.name.textContent = pick.title;
+            els.meta.textContent = [pick.year, pick.runtime_display, pick.genres.join(', ')].filter(Boolean).join(' · ');
+
+            const scores = [];
+            if (pick.imdb_rating) scores.push(scoreLine('IMDb', pick.imdb_rating));
+            else if (pick.rating) scores.push(scoreLine('TMDB', pick.rating));
+            const solo = pick.people.length === 1;
+            const label = solo
+                ? (pick.people[0].username === viewer ? 'For you ' : pick.people[0].username + ' ') + pick.lowest.toFixed(1)
+                : 'Everyone ' + pick.lowest.toFixed(1) + '+';
+            scores.push(chip(label, pick.lowest, solo ? 'Predicted rating, out of 10' : "The least keen person's predicted rating, out of 10"));
+            els.scores.replaceChildren(...scores);
+
+            els.who.hidden = solo;
+            els.who.replaceChildren(...(solo ? [] : pick.people.map((p) => {
+                const span = document.createElement('span');
+                if (p.score === pick.lowest) span.className = 'is-low';
+                span.append(p.username + ' ');
+                const b = document.createElement('b');
+                b.textContent = (p.estimated ? '~' : '') + p.score.toFixed(1);
+                if (p.estimated) span.title = 'Estimated from their ratings';
+                span.append(b);
+                return span;
+            })));
+            els.desc.textContent = pick.description || '';
+            els.why.textContent = pick.reason;
+            setStatus(`${state.position} of ${state.pool.toLocaleString()} ${solo ? 'not seen yet' : 'none of you have seen'} · sorted by ${solo ? 'match' : 'the least keen'}`);
+            els.state.hidden = true;
+            els.result.classList.remove('is-hidden');
+        }
+
+        function finish(requestId) {
+            if (requestId !== state.request) return;
+            state.loading = false;
+            els.card.classList.remove('is-busy');
+            els.card.setAttribute('aria-busy', 'false');
+            paintButtons();
+        }
+
+        async function fetchBatch(members, requestId) {
+            const params = new URLSearchParams({ members: members.join(','), limit: String(BATCH) });
+            if (state.shown.length) params.set('exclude', state.shown.slice(-50).join(','));
+            const response = await fetch(endpoint + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json' }, credentials: 'same-origin',
+            });
+            const type = response.headers.get('content-type') || '';
+            if (!response.ok || !type.includes('application/json')) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            if (requestId !== state.request) return null;
+            return data;
+        }
+
+        // Next: from the buffer when there is one, otherwise fetch the next batch.
+        async function next() {
+            if (state.queue.length && !state.loading) {
+                const pick = state.queue.shift();
+                state.shown.push(pick.id);
+                render(pick);
+                paintButtons();
                 return;
             }
+            const members = selected();
             const requestId = ++state.request;
-            els.find.disabled = true;
-            els.again.disabled = true;
-            if (!append) state.seen = [];
-            setStatus('Scoring ' + members.length + (members.length === 1 ? ' person…' : ' people…'));
-            show('loading');
-
-            const params = new URLSearchParams({ members: members.join(',') });
-            if (state.seen.length) params.set('exclude', state.seen.join(','));
+            if (!members.length) {
+                state.current = null;
+                state.empty = true;
+                showState("Pick who's watching.", false);
+                setStatus('Nobody picked');
+                paintButtons();
+                return;
+            }
+            state.loading = true;
+            if (state.current && !els.result.classList.contains('is-hidden')) els.card.classList.add('is-busy');
+            else showState('Finding something everyone will like…', true);
+            els.card.setAttribute('aria-busy', 'true');
+            setStatus('Picking…');
+            paintButtons();
             try {
-                const response = await fetch(endpoint + '?' + params.toString(), {
-                    headers: { 'Accept': 'application/json' },
-                    credentials: 'same-origin',
-                });
-                const type = response.headers.get('content-type') || '';
-                if (!response.ok || !type.includes('application/json')) throw new Error('HTTP ' + response.status);
-                const data = await response.json();
-                if (requestId !== state.request) return;
-                if (!data.picks || !data.picks.length) {
-                    if (append) {
-                        setStatus('That is everything.');
-                        show('results');
-                        els.again.hidden = true;
-                        return;
-                    }
-                    els.emptyText.textContent = data.reason || 'Nothing to suggest.';
-                    setStatus('No matches');
-                    show('empty');
+                let data = await fetchBatch(members, requestId);
+                if (!data) return;
+                if (!data.picks.length && state.shown.length) {      // seen them all: start over
+                    state.shown = [];
+                    state.position = 0;
+                    data = await fetchBatch(members, requestId);
+                    if (!data) return;
+                }
+                state.pool = data.pool_size || 0;
+                if (!data.picks.length) {
+                    state.current = null;
+                    state.empty = true;
+                    showState(data.reason || 'Nothing to suggest.', false);
+                    setStatus('Nothing found');
                     return;
                 }
-                data.picks.forEach((pick) => state.seen.push(pick.id));
-                const rows = data.picks.map(renderRow);
-                if (append) {
-                    els.list.append(...rows);
-                } else {
-                    els.list.replaceChildren(...rows);
-                }
-                show('results');
-                els.again.hidden = false;
-                els.again.textContent = 'Show more';
-                setStatus(data.pool_size
-                    ? data.pool_size.toLocaleString() + ' unrated films to choose from'
-                    : 'Ready');
-                if (!append) els.list.querySelector('.wt-name')?.focus({ preventScroll: true });
+                state.empty = false;
+                state.queue = data.picks.slice(1);       // the buffer is empty whenever we fetch
+                state.shown.push(data.picks[0].id);
+                render(data.picks[0]);
             } catch (err) {
                 if (requestId !== state.request) return;
-                els.errorText.textContent = "Couldn't reach the picker. Check your connection and try again.";
+                state.current = null;
+                showState("Couldn't load a pick. Next tries again.", false);
                 setStatus('Error');
-                show('error');
             } finally {
-                if (requestId === state.request) {
-                    els.find.disabled = false;
-                    els.again.disabled = false;
-                }
+                finish(requestId);
             }
+        }
+
+        function restart() {
+            state.queue = [];
+            state.shown = [];
+            state.position = 0;
+            state.empty = false;
+            next();
         }
 
         function open(trigger) {
             state.trigger = trigger;
             dialog.hidden = false;
             document.body.classList.add('qp-open');
-            show('setup');
-            setStatus('Ready');
-            const first = els.members.querySelector('input');
-            if (first) first.focus({ preventScroll: true });
+            if (!els.members.children.length) { setStatus('Nobody to pick'); paintButtons(); return; }
+            restart();
+            (els.members.querySelector('[aria-pressed="true"]') || els.members.firstElementChild).focus({ preventScroll: true });
         }
 
         function close() {
             if (dialog.hidden) return;
             dialog.hidden = true;
             state.request++;
+            state.loading = false;
+            clearTimeout(state.timer);
             document.body.classList.remove('qp-open');
             if (state.trigger) state.trigger.focus({ preventScroll: true });
+        }
+
+        async function toggleWatchlist() {
+            const movie = state.current;
+            if (!movie || state.saving || state.loading) return;
+            const adding = !movie.on_watchlist;
+            state.saving = true;
+            movie.on_watchlist = adding;
+            paintButtons();
+            try {
+                const response = await fetch('/movies/watchlist/', {
+                    method: adding ? 'POST' : 'DELETE',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ id: movie.id }),
+                });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                setStatus(adding ? 'Added to your watchlist.' : 'Removed from your watchlist.');
+            } catch (err) {
+                movie.on_watchlist = !adding;
+                setStatus("Couldn't update your watchlist. Please try again.");
+            } finally {
+                state.saving = false;
+                paintButtons();
+            }
         }
 
         document.querySelectorAll('[data-watch-together]').forEach((trigger) => {
@@ -402,33 +469,29 @@
                 open(trigger);
             });
         });
+        els.members.addEventListener('click', (event) => {
+            const b = event.target.closest('[data-member]');
+            if (!b) return;
+            b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+            // The shown pick was scored for the old group; wait for the clicking to stop, then re-pick.
+            state.request++;
+            clearTimeout(state.timer);
+            state.timer = setTimeout(restart, 350);
+        });
         dialog.querySelectorAll('[data-wt-close]').forEach((btn) => btn.addEventListener('click', close));
         dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
-        els.find.addEventListener('click', () => load({ append: false }));
-        els.again.addEventListener('click', () => load({ append: true }));
-        function reset() {
-            state.request++;
-            state.seen = [];
-            els.find.disabled = false;
-            els.again.disabled = false;
-            els.again.hidden = true;
-            show('setup');
-            setStatus('Ready');
-        }
-
-        els.members.addEventListener('change', () => {
-            // Any visible pick was scored for the previous group, so drop it.
-            if (els.setup.hidden) reset();
-        });
-        // Enter inside the member list submits, like a form.
-        els.members.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') { event.preventDefault(); load({ append: false }); }
+        els.next.addEventListener('click', next);
+        els.watchlist.addEventListener('click', toggleWatchlist);
+        els.poster.addEventListener('error', () => {
+            if (els.poster.classList.contains('qp-poster-missing')) return;
+            els.poster.classList.add('qp-poster-missing');
+            els.poster.src = NO_POSTER;
         });
         document.addEventListener('keydown', (event) => {
             if (dialog.hidden) return;
             if (event.key === 'Escape') { close(); return; }
             if (event.key === 'Tab') {
-                const focusable = [...dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])')]
+                const focusable = [...dialog.querySelectorAll('a[href], button:not([disabled])')]
                     .filter((el) => el.offsetParent !== null && el.tabIndex !== -1);
                 if (!focusable.length) return;
                 const first = focusable[0];
@@ -441,89 +504,29 @@
     </script>
 
     <style>
-        /* Watch Together reuses the quick-pick window chrome; only these are new. */
-        .wt-lead { margin: 0 0 8px; font-weight: bold; }
-        .wt-hint { margin: 8px 0 0; color: var(--el-muted); font-size: 11px; }
-
-        .wt-members { display: flex; flex-wrap: wrap; gap: 6px; }
-
-        .wt-member {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 3px 8px 3px 5px;
-            font-size: 12px;
-            cursor: pointer;
-            background: var(--el-face);
-            color: var(--el-text);
-            box-shadow: inset -1px -1px var(--el-shadow), inset 1px 1px var(--el-highlight);
+        /* Watch Together uses the quick-pick dialog's parts (.qp-*); only the people row and
+           the per-person scores are its own. */
+        .wt-people { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 10px; }
+        .wt-people .qp-seg-label { padding-top: 9px; }
+        .wt-chips {
+            display: grid;
+            grid-template-columns: repeat(var(--wt-cols, 4), minmax(0, 1fr));
+            gap: 4px;
+            flex: 1 1 auto;
+            min-width: 0;
         }
-
-        .wt-member input { margin: 0; }
-
-        .wt-member:has(input:checked) {
-            background: var(--el-selection);
-            color: #fff;
-            box-shadow: inset 1px 1px var(--el-shadow), inset -1px -1px var(--el-highlight);
-        }
-
-        .wt-actions-body { padding-top: 0; min-height: 0; }
-        /* The quick-pick dialog no longer uses .qp-actions; Watch Together still does. */
-        #wtDialog .qp-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+        .wt-chips .qp-seg-btn { margin: 0; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; }
+        .wt-chips .qp-seg-btn + .qp-seg-btn { margin-left: 0; }
+        #wtDialog .qp-card { min-height: 166px; }
+        #wtDialog .qp-why { height: 2.8em; min-height: 0; overflow: hidden; }
+        .wt-who { margin: 0; display: flex; flex-wrap: wrap; column-gap: 10px; font-size: 11px; line-height: 1.5; color: var(--el-muted); }
+        .wt-who[hidden] { display: none; }
+        .wt-who > span { white-space: nowrap; }
+        .wt-who b { color: var(--el-text); }
+        .wt-who .is-low { color: var(--el-text); text-decoration: underline dotted; }
         @media (max-width: 560px) {
-            #wtDialog .qp-actions { display: grid; grid-template-columns: 1fr 1fr; }
-            #wtDialog .qp-actions .qp-btn { min-height: 40px; white-space: normal; text-align: center; }
-            #wtDialog .qp-actions .qp-btn-primary { grid-column: 1 / -1; }
-        }
-
-        /* The results pane is the only row allowed to flex; the action strip
-           keeps its natural height, so the status bar can never clip it. */
-        #wtDialog .qp-window > .qp-body { flex: 1 1 auto; min-height: 0; }
-        #wtDialog .qp-window > .qp-body.wt-actions-body {
-            flex: 0 0 auto;
-            min-height: 0;
-            padding-top: 0;
-            overflow: visible;
-        }
-
-        .wt-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-
-        .wt-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 4px;
-            background: var(--el-face);
-            box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-shadow);
-            animation: wt-in 120ms ease-out both;
-        }
-
-        @keyframes wt-in {
-            from { transform: translateY(4px); opacity: 0; }
-            to { transform: none; opacity: 1; }
-        }
-
-        .wt-poster { flex: 0 0 auto; width: 46px; height: 69px; display: block; background: var(--el-well); }
-        .wt-poster img { width: 100%; height: 100%; object-fit: cover; display: block; border: none !important; box-shadow: none !important; }
-        .wt-poster img.wt-poster-missing { object-fit: none; image-rendering: pixelated; }
-
-        .wt-info { flex: 1 1 auto; min-width: 0; }
-        .wt-name { font-weight: bold; font-size: 13px; color: var(--el-text); text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .wt-name:hover, .wt-name:focus-visible { text-decoration: underline; }
-        .wt-meta { font-size: 11px; color: var(--el-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .wt-reason { font-size: 11px; color: var(--el-text); margin-top: 2px; }
-        .wt-holdout { font-size: 11px; color: var(--el-danger-text); margin-top: 1px; }
-
-        .wt-match { flex: 0 0 auto; text-align: center; min-width: 40px; }
-        .wt-match span { display: block; font-size: 17px; font-weight: bold; line-height: 1; color: var(--el-link); }
-        .wt-match small { font-size: 11px; color: var(--el-muted); }
-
-        @media (max-width: 520px) {
-            .wt-reason { display: none; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .wt-row { animation: none; }
+            #wtDialog .qp-body { padding: 10px 8px 10px; }
+            .wt-people .qp-seg-label { display: none; }
         }
     </style>
 

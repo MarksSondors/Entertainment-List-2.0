@@ -909,8 +909,12 @@ def watch_together(request):
         return JsonResponse({'error': 'Pick at least one person.'}, status=400)
     exclude_ids = quick_picks.parse_exclude_ids(request.GET.get('exclude'))
     limit = query_int(request.GET, 'limit', group_pick.DEFAULT_LIMIT, 1, group_pick.MAX_LIMIT)
-    picks, meta = group_pick.pick_for_group(member_ids, exclude_ids, limit)
-    payload = group_pick.serialize(picks, meta)
+    picks, meta = group_pick.pick_for_group(member_ids, exclude_ids, limit, viewer=request.user)
+    on_list = Watchlist.objects.filter(
+        user=request.user, content_type=ContentType.objects.get_for_model(Movie),
+        object_id__in=[p.movie['id'] for p in picks],
+    ).values_list('object_id', flat=True)
+    payload = group_pick.serialize(picks, meta, viewer_watchlist=on_list)
     if not picks:
         payload['reason'] = group_pick.empty_reason(meta)
     return JsonResponse(payload)

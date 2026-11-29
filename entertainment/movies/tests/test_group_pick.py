@@ -1,6 +1,7 @@
 """Tests for the Discover page's "What should we watch tonight?" group picker."""
 
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -14,6 +15,7 @@ from movies.services import group_pick
 User = get_user_model()
 
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+PREDICTIONS = 'movies.services.predicted_ratings.get_for_user'
 
 
 @override_settings(CACHES=LOCMEM_CACHE, SECURE_SSL_REDIRECT=False)
@@ -97,7 +99,9 @@ class GroupPickTests(TestCase):
         # The horror film ann loves loses because of the vote bob is cold on.
         horror_pick = [p for p in picks if p.movie['id'] == horror.id][0]
         self.assertEqual(horror_pick.weakest['username'], 'bob')
-        self.assertLess(horror_pick.weakest['score'], 0)
+        scores = {p['username']: p['score'] for p in horror_pick.people}
+        self.assertLess(scores['bob'], scores['ann'])
+        self.assertTrue(all(p['estimated'] for p in horror_pick.people))
 
     def test_excludes_anything_any_member_has_rated(self):
         self.seed_history()
@@ -182,6 +186,58 @@ class GroupPickTests(TestCase):
         picks, _meta = group_pick.pick_for_group([self.ann.id], limit=500)
         self.assertEqual(len(picks), 3)
 
+    # For-you predictions ----------------------------------------------------
+
+    def predictions(self, table):
+        return mock.patch(PREDICTIONS, side_effect=lambda uid: table.get(uid, {}))
+
+    def test_predictions_rank_by_the_least_keen_person(self):
+        split = self.movie('Split')        # ann 10, bob 5
+        steady = self.movie('Steady')      # ann 8, bob 8
+        table = {self.ann.id: {split.tmdb_id: 10.0, steady.tmdb_id: 8.0},
+                 self.bob.id: {split.tmdb_id: 5.0, steady.tmdb_id: 8.0}}
+        with self.predictions(table):
+            picks, meta = group_pick.pick_for_group([self.ann.id, self.bob.id], viewer=self.ann)
+
+        self.assertEqual([p.movie['id'] for p in picks], [steady.id, split.id])
+        self.assertEqual(meta['ranked_by'], 'for_you')
+        self.assertEqual(picks[0].lowest, 8.0)
+        self.assertEqual(picks[0].people, [{'username': 'ann', 'score': 8.0, 'estimated': False},
+                                           {'username': 'bob', 'score': 8.0, 'estimated': False}])
+        self.assertEqual(picks[1].reason, 'Least keen: bob at 5.0')
+
+    def test_watchlist_is_only_a_nudge(self):
+        loved = self.movie('Loved')
+        wanted = self.movie('Wanted')
+        self.watchlist(wanted, user=self.bob)
+        table = {self.ann.id: {loved.tmdb_id: 9.0, wanted.tmdb_id: 7.0},
+                 self.bob.id: {loved.tmdb_id: 9.0, wanted.tmdb_id: 7.0}}
+        with self.predictions(table):
+            picks, _ = group_pick.pick_for_group([self.ann.id, self.bob.id])
+        self.assertEqual(picks[0].movie['id'], loved.id)
+        self.assertEqual(picks[1].reason, "Least keen: ann at 7.0 · on bob's watchlist")
+
+    def test_member_without_predictions_is_estimated_from_taste(self):
+        self.seed_history()
+        horror = self.movie('New Horror', genres=[self.horror])
+        with self.predictions({self.ann.id: {horror.tmdb_id: 9.1}}):
+            picks, meta = group_pick.pick_for_group([self.ann.id, self.bob.id])
+        people = {p['username']: p for p in picks[0].people}
+        self.assertEqual(meta['ranked_by'], 'mixed')
+        self.assertFalse(people['ann']['estimated'])
+        self.assertTrue(people['bob']['estimated'])
+        self.assertGreater(people['bob']['score'], 6.875)   # bob's mean; he likes horror
+
+    def test_single_member_reason_names_the_viewer_or_the_member(self):
+        self.movie('Only Choice')
+        mine, _ = group_pick.pick_for_group([self.ann.id], viewer=self.ann)
+        theirs, _ = group_pick.pick_for_group([self.bob.id], viewer=self.ann)
+        self.assertEqual(mine[0].reason, "Your best match you haven't seen")
+        self.assertEqual(theirs[0].reason, "bob's best match they haven't seen")
+        self.watchlist(Movie.objects.get(title='Only Choice'))
+        listed, _ = group_pick.pick_for_group([self.ann.id], viewer=self.ann)
+        self.assertEqual(listed[0].reason, "Your best match you haven't seen · on your watchlist")
+
     # Parsing --------------------------------------------------------------
 
     def test_parse_member_ids_ignores_junk_and_caps(self):
@@ -214,6 +270,17 @@ class GroupPickTests(TestCase):
         self.assertEqual(pick['runtime_display'], '1h 40m')
         self.assertTrue(0 < pick['match'] <= 99)
         self.assertTrue(pick['reason'])
+        self.assertEqual([p['username'] for p in pick['people']], ['ann', 'bob'])
+        self.assertFalse(pick['on_watchlist'])
+        self.assertEqual(pick['description'], 'The Pick plot')
+        self.assertEqual(data['ranked_by'], 'taste')
+
+    def test_endpoint_reports_the_viewers_watchlist(self):
+        movie = self.movie('Listed by ann')
+        self.watchlist(movie)
+        data = self.client.get(reverse('watch_together'), {'members': str(self.bob.id)}).json()
+        self.assertTrue(data['picks'][0]['on_watchlist'])
+        self.assertEqual(data['picks'][0]['watchlisted_by'], [])
 
     def test_endpoint_rejects_missing_members(self):
         response = self.client.get(reverse('watch_together'))
