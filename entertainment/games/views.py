@@ -124,9 +124,9 @@ class RAWGSearchView(APIView):
         games = results.get('results', [])
         
         # Add a field to show if game is already in database and in user's watchlist
-        existing_game_ids = Game.objects.filter(
+        local_ids = dict(Game.objects.filter(
             rawg_id__in=[game['id'] for game in games]
-        ).values_list('rawg_id', flat=True)
+        ).values_list('rawg_id', 'id'))
         
         # Get the user's watchlist game IDs
         user_watchlist = Watchlist.objects.filter(
@@ -139,7 +139,8 @@ class RAWGSearchView(APIView):
         ).values_list('rawg_id', flat=True)
         
         for game in games:
-            game['in_database'] = game['id'] in existing_game_ids
+            game['in_database'] = game['id'] in local_ids
+            game['local_id'] = local_ids.get(game['id'])  # the game page is /games/<local id>/
             game['in_watchlist'] = game['id'] in user_watchlist_rawg_ids
         
         response_data = {
