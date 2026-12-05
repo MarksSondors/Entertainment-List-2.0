@@ -523,6 +523,43 @@
   .el-wallpaper { animation: none; }
 }
 
+/* ---------- Discover page frame ----------
+   The pinned search bar and the content column under it, and the Enable Notifications box
+   (shown until push is on). Moved here from discover_page.html. */
+
+.pinned-search-wrapper {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: var(--el-face);
+  border-bottom: 2px solid var(--el-shadow);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  padding-top: env(safe-area-inset-top, 0px); /* PWA: iPhone notch / Dynamic Island */
+}
+@media (prefers-color-scheme: dark) {
+  .pinned-search-wrapper { box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+}
+
+.default-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  /* Room for the fixed search bar: its measured height (search_component.html sets
+     --el-search-h, safe area included) plus the 20px window gap. */
+  padding: calc(var(--el-search-h, 120px) + 20px) 20px 0 20px;
+}
+
+.discover-section { margin-bottom: 40px; }
+
+.window.el-notify { margin: 12px 10px; }
+.el-notify > .window-body { padding: 12px; }
+.el-notify-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.el-notify-icon { flex-shrink: 0; }
+.el-notify-icon img { width: 64px; height: 64px; image-rendering: pixelated; border: none !important; box-shadow: none !important; }
+.el-notify-text { flex: 1; min-width: 180px; }
+.el-notify-text p { margin: 0 0 8px 0; font-size: 12px; line-height: 1.4; }
+
 /* ---------- Search (Discover) ---------- */
 
 .el-search {
@@ -1241,7 +1278,7 @@
 /* Kept from the old genre template, which set this for every window on Discover (modals
    included) on phones. Same specificity; Discover only. Removing it is a separate change. */
 @media (max-width: 768px) {
-  :where(body:has(#genreSection)) .window-body:not(:is(.qp-backdrop, .el-dlg-backdrop) *) { padding: 4px !important; }
+  :where(body:has(#genreSection)) .window-body:not(.el-dlg-backdrop *) { padding: 4px !important; }
 }
 
 @media (prefers-reduced-motion: reduce) { .el-genre-tile.is-skeleton { animation: none; } }
@@ -1789,9 +1826,9 @@
 }
 
 /* ---------- Dialog: a window over a dimmed page; a bottom sheet on phones ----------
-   Taken from Discover's Quick Pick (.qp-*), which Makar picked: fixed button bar outside the
-   scrolling body, status bar, 16px title icon. The add dialog (components/add_dialog.html)
-   is the first user; Quick Pick and Watch Together can move onto it later. */
+   Taken from Discover's Quick Pick, which Makar picked: fixed button bar outside the
+   scrolling body, status bar, 16px title icon. Used by the add dialog
+   (components/add_dialog.html) and Discover's pick dialogs (.el-pick-*, below). */
 
 body.el-dlg-open { overflow: hidden; }
 
@@ -1866,10 +1903,15 @@ body.el-dlg-open { overflow: hidden; }
 }
 
 .el-dlg-btn:hover { background: var(--el-face-light); }
-.el-dlg-btn:active:not(:disabled) { box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-edge), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-shadow); }
+/* aria-pressed: a toggle that is on (Quick Pick's "✓ On Watchlist") */
+.el-dlg-btn:active:not(:disabled),
+.el-dlg-btn[aria-pressed="true"] { box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-edge), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-shadow); }
 .el-dlg-btn:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -4px; }
-.el-dlg-btn:focus:not(:focus-visible) { outline: none; }
-.el-dlg-btn:disabled { color: var(--el-disabled-text); cursor: default; text-shadow: 1px 1px 0 var(--el-highlight); }
+.el-dlg-btn:focus:not(:focus-visible):not(.el-dlg-btn-primary) { outline: none; }
+/* aria-disabled: a link button with nowhere to go yet (Quick Pick's Open Movie) */
+.el-dlg-btn:disabled,
+.el-dlg-btn[aria-disabled="true"] { color: var(--el-disabled-text); cursor: default; text-shadow: 1px 1px 0 var(--el-highlight); }
+.el-dlg-btn[aria-disabled="true"] { pointer-events: none; }
 .el-dlg-btn:disabled:hover { background: var(--el-face); }
 /* the window's default button: the sign-in page's dark ring (.el-btn-primary) */
 .el-dlg-btn-primary { font-weight: bold; outline: 1px solid var(--el-edge); outline-offset: -1px; }
@@ -1879,7 +1921,8 @@ body.el-dlg-open { overflow: hidden; }
 
 @media (prefers-color-scheme: dark) {
   /* 98.css-style white emboss smears on a dark face; a flat grey reads as disabled */
-  .el-dlg-btn:disabled { text-shadow: none; }
+  .el-dlg-btn:disabled,
+  .el-dlg-btn[aria-disabled="true"] { text-shadow: none; }
 }
 
 @media (max-width: 560px) {
@@ -1902,6 +1945,145 @@ body.el-dlg-open { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .el-dlg-backdrop .el-dlg { animation: none; }
+}
+
+/* ---------- Pick dialog: Quickest Watch, Random Movie, Watch Together (Discover) ----------
+   The dialog above, holding a choice row, one movie and three buttons that are the same in
+   every state (loaded, picking, error, nothing found): Open Movie across the top, Watchlist
+   and Next below. Moved here from discover_page.html, where it was .qp-* / .wt-*. */
+
+.el-pick-foot .el-dlg-btn-primary { grid-column: 1 / -1; }
+
+/* Choice row: I have 90 min / 2 hours / Any, or From Watchlist / For you / Anything */
+.el-pick-seg { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.el-pick-seg-label { flex: 0 0 auto; color: var(--el-muted); }
+.el-pick-seg-group { display: flex; flex: 1 1 auto; min-width: 0; }
+.el-pick-seg-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 6px;
+  font: inherit;
+  color: var(--el-text);
+  background: var(--el-face);
+  border: none;
+  box-shadow: inset -1px -1px var(--el-edge), inset 1px 1px var(--el-highlight), inset -2px -2px var(--el-shadow), inset 2px 2px var(--el-face-light);
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+  text-shadow: none;
+}
+.el-pick-seg-btn + .el-pick-seg-btn { margin-left: -1px; }
+.el-pick-seg-btn[aria-pressed="true"] {
+  font-weight: bold;
+  background: var(--el-well);
+  box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-edge), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-shadow);
+}
+.el-pick-seg-btn:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -4px; }
+
+/* The card and its states share one grid cell, so the window keeps its height
+   whether it shows a movie, the hourglass, an error or "nothing found". */
+.el-pick-card { display: grid; min-height: 229px; }
+.el-pick-card > * { grid-area: 1 / 1; }
+.el-pick-card .is-hidden { visibility: hidden; }
+.el-pick-card.is-busy .el-pick-layout { opacity: 0.45; cursor: progress; }
+
+.el-pick-why { margin: 10px 0 0; min-height: 2.8em; line-height: 1.4; color: var(--el-muted); }
+
+.el-pick-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+.el-pick-state[hidden] { display: none; }
+.el-pick-state p { margin: 0; }
+.el-pick-hourglass { width: 32px; height: 32px; image-rendering: pixelated; border: none !important; box-shadow: none !important; }
+
+.el-pick-layout { display: flex; gap: 14px; align-items: flex-start; }
+.el-pick-poster-link { flex: 0 0 auto; display: block; }
+.el-pick-poster-frame {
+  position: relative;
+  display: block;
+  width: 150px;
+  aspect-ratio: 2 / 3;
+  background: var(--el-well);
+  box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-shadow), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-edge);
+  padding: 2px;
+}
+.el-pick-poster-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.el-pick-poster-frame img.el-pick-poster-missing { object-fit: none; image-rendering: pixelated; }
+
+.el-pick-runtime {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: bold;
+  color: #fff;
+  background: var(--el-selection);
+  border: 1px solid var(--el-highlight);
+}
+.el-pick-runtime[hidden] { display: none; }
+
+.el-pick-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.el-pick-name { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+.el-pick-meta { margin: 0; color: var(--el-muted); }
+.el-pick-scores { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.el-pick-scores:empty { display: none; }
+.el-pick-scores b { font-weight: bold; }
+.el-pick-desc {
+  margin: 0;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.el-pick-desc[hidden] { display: none; }
+
+/* Watch Together (.el-pick-group): who's in, and each person's predicted rating */
+.el-pick-people { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 10px; }
+.el-pick-people .el-pick-seg-label { padding-top: 9px; }
+.el-pick-chips {
+  display: grid;
+  grid-template-columns: repeat(var(--el-pick-cols, 4), minmax(0, 1fr));
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.el-pick-chips .el-pick-seg-btn { margin: 0; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; }
+.el-pick-chips .el-pick-seg-btn + .el-pick-seg-btn { margin-left: 0; }
+.el-pick-group .el-pick-card { min-height: 166px; }
+.el-pick-group .el-pick-why { height: 2.8em; min-height: 0; overflow: hidden; }
+.el-pick-who { margin: 0; display: flex; flex-wrap: wrap; column-gap: 10px; font-size: 11px; line-height: 1.5; color: var(--el-muted); }
+.el-pick-who[hidden] { display: none; }
+.el-pick-who > span { white-space: nowrap; }
+.el-pick-who b { color: var(--el-text); }
+.el-pick-who .is-low { color: var(--el-text); text-decoration: underline dotted; }
+
+@media (max-width: 560px) {
+  .el-pick-poster-frame { width: 104px; }
+  .el-pick-name { font-size: 16px; }
+  .el-pick-desc { -webkit-line-clamp: 3; line-clamp: 3; }
+  .el-pick-card { min-height: 160px; }
+  .el-pick-people .el-pick-seg-label { display: none; }
+}
+
+@media (pointer: coarse) {
+  .el-pick-seg-btn { min-height: 40px; }
 }
 
 /* ---------- Add dialog: find a movie, TV show, game or book, check it, add it ----------
@@ -2330,3 +2512,37 @@ button:is(.el-btn, .el-combo, .el-link-button, .el-search-jump, .el-tab, .ca-sho
     inset: -9px -1px -9px -10px;
   }
 }
+
+/* ---------- Discover's windows (keep this block last) ----------
+   Discover's windows and dialogs: palette face and text (98.css sets #222), 12px body
+   padding, links in the text colour, and the sign-in page's status bar (.el-status-bar;
+   98.css draws the field with light-theme greys). Moved from discover_page.html, where it
+   came after every stylesheet; last in this file it keeps beating same-specificity rules
+   above, as it did there. :where() keeps the old specificity. */
+:where(.el-page-discover) .window { background-color: var(--el-face); color: var(--el-text); }
+:where(.el-page-discover) .window-body { background-color: var(--el-face); color: var(--el-text); padding: 12px; }
+:where(.el-page-discover) .window-body .text-muted { color: var(--el-muted) !important; }
+:where(.el-page-discover) .window-body a { color: var(--el-text); }
+:where(.el-page-discover) .window-body a:hover { color: var(--el-text); opacity: 0.8; }
+:where(.el-page-discover) .status-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  margin: 0;
+  background-color: var(--el-face);
+}
+:where(.el-page-discover) .status-bar-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 7px;
+  font-size: 11px;
+  color: var(--el-text);
+  background-color: transparent;
+  border: 1px solid var(--el-shadow);
+  border-right-color: var(--el-highlight);
+  border-bottom-color: var(--el-highlight);
+  box-shadow: none;
+}
+:where(.el-page-discover) .status-bar-field:last-child:not(:first-child) { flex: 0 0 auto; }

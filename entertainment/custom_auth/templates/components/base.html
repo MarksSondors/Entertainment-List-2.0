@@ -297,7 +297,7 @@
     <!-- Site-wide palette and shared components; must stay last in <head>. -->
     <link rel="stylesheet" href="{% static 'css/theme.css' %}">
 </head>
-<body data-username="{{ request.user.username }}">
+<body class="{% block body_class %}{% endblock %}" data-username="{{ request.user.username }}">
     <div class="el-wallpaper" aria-hidden="true"></div>
     <!-- Page loader overlay - Windows 98 style -->
     <div id="page-loader">

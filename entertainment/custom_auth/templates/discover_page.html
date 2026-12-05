@@ -1,6 +1,8 @@
 {% extends "components/base.html" %}
 {% load static %}
 
+{% block body_class %}el-page-discover{% endblock %}
+
 {% block content %}    <!-- Pinned Search Component -->
     <div class="pinned-search-wrapper">
         {% include "components/search_component.html" %}
@@ -9,18 +11,11 @@
     <!-- Include Modal Components -->
     {% include "components/add_dialog.html" %}
     
-    <!-- Include Scrollable Content Styles -->
-    
-    <!-- Search Results Container (positioned below fixed search bar) -->
-    <div class="search-results-wrapper" id="searchResultsWrapper" style="display: none;">
-        <!-- This will be populated by the search component JavaScript -->
-    </div>
-    
     <!-- Default Content (when not searching) -->    
     <div class="default-content" id="defaultContent">
         <!-- Notification Alert for users without push notifications -->
         {% if user.is_authenticated and not has_push_subscription %}
-        <div class="window notification-alert" style="margin: 12px 10px;">
+        <div class="window el-notify">
             <div class="title-bar">
                 <div class="title-bar-text">Enable Notifications</div>
                 <div class="title-bar-controls">
@@ -29,18 +24,18 @@
                     <button id="dismissNotificationAlert" aria-label="Close"></button>
                 </div>
             </div>
-            <div class="window-body" style="padding: 12px;">
-                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
+            <div class="window-body">
+                <div class="el-notify-row">
                     <!-- Rover the Dog Icon -->
-                    <div style="flex-shrink: 0;">
-                        <img src="{% static 'images/rover_the_dog.gif' %}" alt="Notification" style="width: 64px; height: 64px; image-rendering: pixelated; border: none !important; box-shadow: none !important;">
+                    <div class="el-notify-icon">
+                        <img src="{% static 'images/rover_the_dog.gif' %}" alt="Notification">
                     </div>
                     
-                    <div style="flex: 1; min-width: 180px;">
-                        <p style="margin: 0 0 8px 0; font-size: 12px; line-height: 1.4;">
+                    <div class="el-notify-text">
+                        <p>
                             Get alerts for new releases, community picks, and personalized recommendations.
                         </p>
-                        <button id="enableNotificationsBtn" class="retro-btn" style="font-size: 12px; padding: 4px 12px;">
+                        <button id="enableNotificationsBtn" class="retro-btn">
                             Enable Notifications
                         </button>
                     </div>
@@ -52,7 +47,7 @@
             document.addEventListener('DOMContentLoaded', function() {
                 const enableBtn = document.getElementById('enableNotificationsBtn');
                 const dismissBtn = document.getElementById('dismissNotificationAlert');
-                const alert = document.querySelector('.notification-alert');
+                const alert = document.querySelector('.el-notify');
                 
                 // Check if alert was dismissed
                 if (localStorage.getItem('notificationAlertDismissed') === 'true') {
@@ -121,112 +116,112 @@
     <!-- Quickest Watch / Random Movie. The choice row on top, one movie, why it was picked, and
          three buttons that are the same in both modes and every state (loaded, picking, error,
          nothing found): they are disabled, never moved, renamed or hidden. -->
-    <div class="qp-backdrop" id="quickPickDialog" hidden>
-        <div class="window qp-window" role="dialog" aria-modal="true" aria-labelledby="qpTitle" aria-describedby="qpWhy">
+    <div class="el-dlg-backdrop" id="quickPickDialog" hidden>
+        <div class="window el-dlg" role="dialog" aria-modal="true" aria-labelledby="qpTitle" aria-describedby="qpWhy">
             <div class="title-bar">
-                <div class="title-bar-text qp-title-text">
-                    <img src="" alt="" class="qp-title-icon" id="qpTitleIcon">
+                <div class="title-bar-text el-dlg-title-text">
+                    <img src="" alt="" class="el-dlg-title-icon" id="qpTitleIcon">
                     <span id="qpTitle">Quick Pick</span>
                 </div>
                 <div class="title-bar-controls">
                     <button type="button" aria-label="Close" data-qp-close></button>
                 </div>
             </div>
-            <div class="window-body qp-body">
+            <div class="window-body el-dlg-body">
                 {% csrf_token %}
-                <div class="qp-seg" role="group" aria-labelledby="qpSegLabel">
-                    <span class="qp-seg-label" id="qpSegLabel">I have:</span>
-                    <span class="qp-seg-group" id="qpSegGroup"></span>
+                <div class="el-pick-seg" role="group" aria-labelledby="qpSegLabel">
+                    <span class="el-pick-seg-label" id="qpSegLabel">I have:</span>
+                    <span class="el-pick-seg-group" id="qpSegGroup"></span>
                 </div>
-                <div class="qp-card" id="qpCard">
-                    <div class="qp-layout is-hidden" id="qpResult">
-                        <a class="qp-poster-link" id="qpPosterLink" href="#" tabindex="-1" aria-hidden="true">
-                            <span class="qp-poster-frame">
+                <div class="el-pick-card" id="qpCard">
+                    <div class="el-pick-layout is-hidden" id="qpResult">
+                        <a class="el-pick-poster-link" id="qpPosterLink" href="#" tabindex="-1" aria-hidden="true">
+                            <span class="el-pick-poster-frame">
                                 <img id="qpPoster" alt="" width="150" height="225" decoding="async">
-                                <span class="qp-runtime-badge" id="qpRuntimeBadge"></span>
+                                <span class="el-pick-runtime" id="qpRuntimeBadge"></span>
                             </span>
                         </a>
-                        <div class="qp-info">
-                            <h3 class="qp-name" id="qpName"></h3>
-                            <p class="qp-meta" id="qpMeta"></p>
-                            <p class="qp-scores" id="qpScores"></p>
-                            <p class="qp-desc" id="qpDesc"></p>
+                        <div class="el-pick-info">
+                            <h3 class="el-pick-name" id="qpName"></h3>
+                            <p class="el-pick-meta" id="qpMeta"></p>
+                            <p class="el-pick-scores" id="qpScores"></p>
+                            <p class="el-pick-desc" id="qpDesc"></p>
                         </div>
                     </div>
-                    <div class="qp-state" id="qpState" role="status">
-                        <img src="{% static 'images/win98/hourglass.png' %}" alt="" class="qp-hourglass" id="qpStateIcon" onerror="this.remove()">
+                    <div class="el-pick-state" id="qpState" role="status">
+                        <img src="{% static 'images/win98/hourglass.png' %}" alt="" class="el-pick-hourglass" id="qpStateIcon" onerror="this.remove()">
                         <p id="qpStateText">Picking a movie…</p>
                     </div>
                 </div>
-                <p class="qp-why" id="qpWhy"></p>
+                <p class="el-pick-why" id="qpWhy"></p>
             </div>
-            <div class="qp-foot">
-                <a class="qp-btn qp-btn-primary" id="qpOpen">Open Movie</a>
-                <button type="button" class="qp-btn" id="qpWatchlist" aria-pressed="false" disabled>+ Watchlist</button>
-                <button type="button" class="qp-btn" id="qpAgain" disabled>Next ›</button>
+            <div class="el-dlg-foot el-pick-foot">
+                <a class="el-dlg-btn el-dlg-btn-primary" id="qpOpen">Open Movie</a>
+                <button type="button" class="el-dlg-btn" id="qpWatchlist" aria-pressed="false" disabled>+ Watchlist</button>
+                <button type="button" class="el-dlg-btn" id="qpAgain" disabled>Next ›</button>
             </div>
             <div class="status-bar">
-                <p class="status-bar-field qp-status" id="qpReason" aria-live="polite">Ready</p>
+                <p class="status-bar-field el-dlg-status" id="qpReason" aria-live="polite">Ready</p>
             </div>
         </div>
     </div>
 
     <!-- Watch Together: the quick-pick pattern for a group. Who's in on top, one movie everyone
          should like, each person's score, and the same three fixed buttons. -->
-    <div class="qp-backdrop" id="wtDialog" hidden>
-        <div class="window qp-window" role="dialog" aria-modal="true" aria-labelledby="wtTitle" aria-describedby="wtWhy">
+    <div class="el-dlg-backdrop el-pick-group" id="wtDialog" hidden>
+        <div class="window el-dlg" role="dialog" aria-modal="true" aria-labelledby="wtTitle" aria-describedby="wtWhy">
             <div class="title-bar">
-                <div class="title-bar-text qp-title-text">
-                    <img src="{% static 'images/win98/network_television.png' %}" alt="" class="qp-title-icon">
+                <div class="title-bar-text el-dlg-title-text">
+                    <img src="{% static 'images/win98/network_television.png' %}" alt="" class="el-dlg-title-icon">
                     <span id="wtTitle">Watch Together</span>
                 </div>
                 <div class="title-bar-controls">
                     <button type="button" aria-label="Close" data-wt-close></button>
                 </div>
             </div>
-            <div class="window-body qp-body">
-                <div class="wt-people" role="group" aria-labelledby="wtPeopleLabel">
-                    <span class="qp-seg-label" id="wtPeopleLabel">Who's in:</span>
+            <div class="window-body el-dlg-body">
+                <div class="el-pick-people" role="group" aria-labelledby="wtPeopleLabel">
+                    <span class="el-pick-seg-label" id="wtPeopleLabel">Who's in:</span>
                     {% if group_members %}
-                    <span class="wt-chips" id="wtMembers" style="--wt-cols: {% if group_members|length > 4 %}4{% else %}{{ group_members|length }}{% endif %}">
+                    <span class="el-pick-chips" id="wtMembers" style="--el-pick-cols: {% if group_members|length > 4 %}4{% else %}{{ group_members|length }}{% endif %}">
                         {% for member in group_members %}
-                        <button type="button" class="qp-seg-btn" data-member="{{ member.id }}" aria-pressed="{% if member.id == request.user.id %}true{% else %}false{% endif %}">{{ member.username }}</button>
+                        <button type="button" class="el-pick-seg-btn" data-member="{{ member.id }}" aria-pressed="{% if member.id == request.user.id %}true{% else %}false{% endif %}">{{ member.username }}</button>
                         {% endfor %}
                     </span>
                     {% else %}
-                    <span class="wt-chips" id="wtMembers"></span>
+                    <span class="el-pick-chips" id="wtMembers"></span>
                     {% endif %}
                 </div>
-                <div class="qp-card" id="wtCard">
-                    <div class="qp-layout is-hidden" id="wtResult">
-                        <a class="qp-poster-link" id="wtPosterLink" href="#" tabindex="-1" aria-hidden="true">
-                            <span class="qp-poster-frame">
+                <div class="el-pick-card" id="wtCard">
+                    <div class="el-pick-layout is-hidden" id="wtResult">
+                        <a class="el-pick-poster-link" id="wtPosterLink" href="#" tabindex="-1" aria-hidden="true">
+                            <span class="el-pick-poster-frame">
                                 <img id="wtPoster" alt="" width="150" height="225" decoding="async">
-                                <span class="qp-runtime-badge" id="wtRuntimeBadge"></span>
+                                <span class="el-pick-runtime" id="wtRuntimeBadge"></span>
                             </span>
                         </a>
-                        <div class="qp-info">
-                            <h3 class="qp-name" id="wtName"></h3>
-                            <p class="qp-meta" id="wtMeta"></p>
-                            <p class="qp-scores" id="wtScores"></p>
-                            <p class="wt-who" id="wtWho" aria-label="Each person's predicted rating"></p>
-                            <p class="qp-desc" id="wtDesc"></p>
+                        <div class="el-pick-info">
+                            <h3 class="el-pick-name" id="wtName"></h3>
+                            <p class="el-pick-meta" id="wtMeta"></p>
+                            <p class="el-pick-scores" id="wtScores"></p>
+                            <p class="el-pick-who" id="wtWho" aria-label="Each person's predicted rating"></p>
+                            <p class="el-pick-desc" id="wtDesc"></p>
                         </div>
                     </div>
-                    <div class="qp-state" id="wtState" role="status">
-                        <img src="{% static 'images/win98/hourglass.png' %}" alt="" class="qp-hourglass" id="wtStateIcon" onerror="this.remove()">
+                    <div class="el-pick-state" id="wtState" role="status">
+                        <img src="{% static 'images/win98/hourglass.png' %}" alt="" class="el-pick-hourglass" id="wtStateIcon" onerror="this.remove()">
                         <p id="wtStateText">{% if group_members %}Finding something everyone will like…{% else %}Nobody has rated anything yet, so there is no taste to match.{% endif %}</p>
                     </div>
                 </div>
-                <p class="qp-why" id="wtWhy"></p>
+                <p class="el-pick-why" id="wtWhy"></p>
             </div>
-            <div class="qp-foot">
-                <a class="qp-btn qp-btn-primary" id="wtOpen" aria-disabled="true">Open Movie</a>
-                <button type="button" class="qp-btn" id="wtWatchlist" aria-pressed="false" disabled>+ Watchlist</button>
-                <button type="button" class="qp-btn" id="wtNext" disabled>Next ›</button>
+            <div class="el-dlg-foot el-pick-foot">
+                <a class="el-dlg-btn el-dlg-btn-primary" id="wtOpen" aria-disabled="true">Open Movie</a>
+                <button type="button" class="el-dlg-btn" id="wtWatchlist" aria-pressed="false" disabled>+ Watchlist</button>
+                <button type="button" class="el-dlg-btn" id="wtNext" disabled>Next ›</button>
             </div>
             <div class="status-bar">
-                <p class="status-bar-field qp-status" id="wtStatus" aria-live="polite">Ready</p>
+                <p class="status-bar-field el-dlg-status" id="wtStatus" aria-live="polite">Ready</p>
             </div>
         </div>
     </div>
@@ -295,7 +290,7 @@
             state.current = pick;
             state.position += 1;
             els.poster.src = pick.poster || NO_POSTER;
-            els.poster.classList.toggle('qp-poster-missing', !pick.poster);
+            els.poster.classList.toggle('el-pick-poster-missing', !pick.poster);
             els.posterLink.href = pick.url;
             els.badge.textContent = pick.runtime_display || '';
             els.badge.hidden = !pick.runtime_display;
@@ -418,7 +413,7 @@
         function open(trigger) {
             state.trigger = trigger;
             dialog.hidden = false;
-            document.body.classList.add('qp-open');
+            document.body.classList.add('el-dlg-open');
             if (!els.members.children.length) { setStatus('Nobody to pick'); paintButtons(); return; }
             restart();
             (els.members.querySelector('[aria-pressed="true"]') || els.members.firstElementChild).focus({ preventScroll: true });
@@ -430,7 +425,7 @@
             state.request++;
             state.loading = false;
             clearTimeout(state.timer);
-            document.body.classList.remove('qp-open');
+            document.body.classList.remove('el-dlg-open');
             if (state.trigger) state.trigger.focus({ preventScroll: true });
         }
 
@@ -480,8 +475,8 @@
         els.next.addEventListener('click', next);
         els.watchlist.addEventListener('click', toggleWatchlist);
         els.poster.addEventListener('error', () => {
-            if (els.poster.classList.contains('qp-poster-missing')) return;
-            els.poster.classList.add('qp-poster-missing');
+            if (els.poster.classList.contains('el-pick-poster-missing')) return;
+            els.poster.classList.add('el-pick-poster-missing');
             els.poster.src = NO_POSTER;
         });
         document.addEventListener('keydown', (event) => {
@@ -500,32 +495,6 @@
     })();
     </script>
 
-    <style>
-        /* Watch Together uses the quick-pick dialog's parts (.qp-*); only the people row and
-           the per-person scores are its own. */
-        .wt-people { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 10px; }
-        .wt-people .qp-seg-label { padding-top: 9px; }
-        .wt-chips {
-            display: grid;
-            grid-template-columns: repeat(var(--wt-cols, 4), minmax(0, 1fr));
-            gap: 4px;
-            flex: 1 1 auto;
-            min-width: 0;
-        }
-        .wt-chips .qp-seg-btn { margin: 0; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; }
-        .wt-chips .qp-seg-btn + .qp-seg-btn { margin-left: 0; }
-        #wtDialog .qp-card { min-height: 166px; }
-        #wtDialog .qp-why { height: 2.8em; min-height: 0; overflow: hidden; }
-        .wt-who { margin: 0; display: flex; flex-wrap: wrap; column-gap: 10px; font-size: 11px; line-height: 1.5; color: var(--el-muted); }
-        .wt-who[hidden] { display: none; }
-        .wt-who > span { white-space: nowrap; }
-        .wt-who b { color: var(--el-text); }
-        .wt-who .is-low { color: var(--el-text); text-decoration: underline dotted; }
-        @media (max-width: 560px) {
-            #wtDialog .qp-body { padding: 10px 8px 10px; }
-            .wt-people .qp-seg-label { display: none; }
-        }
-    </style>
 
     <script>
     (function () {
@@ -578,7 +547,7 @@
             els.seg.replaceChildren(...spec.options.map(([value, text]) => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'qp-seg-btn';
+                b.className = 'el-pick-seg-btn';
                 b.dataset.value = value;
                 b.textContent = text;
                 b.setAttribute('aria-pressed', value === state.option ? 'true' : 'false');
@@ -622,7 +591,7 @@
             if (!state.seen.includes(movie.id)) state.seen.push(movie.id);
 
             els.poster.src = movie.poster || NO_POSTER;
-            els.poster.classList.toggle('qp-poster-missing', !movie.poster);
+            els.poster.classList.toggle('el-pick-poster-missing', !movie.poster);
             els.posterLink.href = movie.url;
             els.badge.textContent = movie.runtime_display || '';
             els.badge.hidden = !movie.runtime_display;
@@ -706,7 +675,7 @@
             els.why.textContent = '';
             paintSeg();
             dialog.hidden = false;
-            document.body.classList.add('qp-open');
+            document.body.classList.add('el-dlg-open');
             load();
         }
 
@@ -715,7 +684,7 @@
             dialog.hidden = true;
             state.request++;
             state.loading = false;
-            document.body.classList.remove('qp-open');
+            document.body.classList.remove('el-dlg-open');
             if (state.trigger) state.trigger.focus({ preventScroll: true });
         }
 
@@ -752,7 +721,7 @@
             });
         });
         els.seg.addEventListener('click', (event) => {
-            const b = event.target.closest('.qp-seg-btn');
+            const b = event.target.closest('.el-pick-seg-btn');
             if (!b || b.dataset.value === state.option) return;
             state.option = b.dataset.value;
             state.seen = [];
@@ -765,8 +734,8 @@
         els.again.addEventListener('click', load);
         els.watchlist.addEventListener('click', toggleWatchlist);
         els.poster.addEventListener('error', () => {
-            if (els.poster.classList.contains('qp-poster-missing')) return;
-            els.poster.classList.add('qp-poster-missing');
+            if (els.poster.classList.contains('el-pick-poster-missing')) return;
+            els.poster.classList.add('el-pick-poster-missing');
             els.poster.src = NO_POSTER;
         });
         document.addEventListener('keydown', (event) => {
@@ -784,318 +753,4 @@
         });
     })();
     </script>
-    <style>
-        /* Quick pick preview dialog */
-        body.qp-open { overflow: hidden; }
-
-        .qp-backdrop {
-            position: fixed;
-            inset: 0;
-            z-index: 10000; /* above the fixed win98 navbar (9999) */
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-            background: rgba(0, 0, 0, 0.55);
-        }
-
-        .qp-backdrop[hidden] { display: none; }
-
-        .qp-window {
-            width: min(560px, 100%);
-            max-height: calc(100dvh - 32px);
-            display: flex;
-            flex-direction: column;
-            animation: qp-pop 140ms ease-out;
-        }
-
-        @keyframes qp-pop {
-            from { transform: translateY(6px) scale(0.98); opacity: 0; }
-            to { transform: none; opacity: 1; }
-        }
-
-        .qp-title-text { display: flex; align-items: center; gap: 4px; }
-        .qp-title-icon { width: 16px; height: 16px; image-rendering: pixelated; border: none !important; box-shadow: none !important; }
-
-        .qp-body {
-            padding: 12px;
-            margin: 0;
-            overflow-y: auto;
-            font-size: 12px;
-            color: var(--el-text);
-        }
-
-        /* Choice row: I have 90 min / 2 hours / Any, or From Watchlist / For you / Anything */
-        .qp-seg { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
-        .qp-seg-label { flex: 0 0 auto; color: var(--el-muted); }
-        .qp-seg-group { display: flex; flex: 1 1 auto; min-width: 0; }
-        .qp-seg-btn {
-            flex: 1 1 0;
-            min-width: 0;
-            min-height: 32px;
-            padding: 0 6px;
-            font: inherit;
-            color: var(--el-text);
-            background: var(--el-face);
-            border: none;
-            box-shadow: inset -1px -1px var(--el-edge), inset 1px 1px var(--el-highlight), inset -2px -2px var(--el-shadow), inset 2px 2px var(--el-face-light);
-            cursor: pointer;
-            touch-action: manipulation;
-            white-space: nowrap;
-            text-shadow: none;
-        }
-        .qp-seg-btn + .qp-seg-btn { margin-left: -1px; }
-        .qp-seg-btn[aria-pressed="true"] {
-            font-weight: bold;
-            background: var(--el-well);
-            box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-edge), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-shadow);
-        }
-        .qp-seg-btn:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -4px; }
-
-        /* The card and its states share one grid cell, so the window keeps its height
-           whether it shows a movie, the hourglass, an error or "nothing found". */
-        .qp-card { display: grid; min-height: 229px; }
-        .qp-card > * { grid-area: 1 / 1; }
-        .qp-card .is-hidden { visibility: hidden; }
-        .qp-card.is-busy .qp-layout { opacity: 0.45; cursor: progress; }
-
-        .qp-why { margin: 10px 0 0; min-height: 2.8em; line-height: 1.4; color: var(--el-muted); }
-
-        .qp-state {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            text-align: center;
-        }
-
-        .qp-state[hidden] { display: none; }
-        .qp-state p { margin: 0; }
-        .qp-hourglass { width: 32px; height: 32px; image-rendering: pixelated; border: none !important; box-shadow: none !important; }
-
-        .qp-layout { display: flex; gap: 14px; align-items: flex-start; }
-
-        .qp-poster-link { flex: 0 0 auto; display: block; }
-
-        .qp-poster-frame {
-            position: relative;
-            display: block;
-            width: 150px;
-            aspect-ratio: 2 / 3;
-            background: var(--el-well);
-            box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-shadow), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-edge);
-            padding: 2px;
-        }
-
-        .qp-poster-frame img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-            border: none !important;
-            border-radius: 0 !important;
-            box-shadow: none !important;
-        }
-
-        .qp-poster-frame img.qp-poster-missing { object-fit: none; image-rendering: pixelated; }
-
-        .qp-runtime-badge {
-            position: absolute;
-            right: 4px;
-            bottom: 4px;
-            padding: 1px 5px;
-            font-size: 11px;
-            font-weight: bold;
-            color: #fff;
-            background: var(--el-selection);
-            border: 1px solid var(--el-highlight);
-        }
-
-        .qp-runtime-badge[hidden] { display: none; }
-
-        .qp-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-
-        .qp-name { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
-        .qp-meta { margin: 0; color: var(--el-muted); }
-        .qp-scores { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-        .qp-scores:empty { display: none; }
-        .qp-scores b { font-weight: bold; }
-
-        .qp-desc {
-            margin: 0;
-            line-height: 1.4;
-            display: -webkit-box;
-            -webkit-line-clamp: 4;
-            line-clamp: 4;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-
-        .qp-desc[hidden] { display: none; }
-
-        /* The three buttons, outside the scrolling body: Open Movie on top, Watchlist and Next below.
-           Same in both modes and every state; fixed widths so "✓ On Watchlist" never resizes anything. */
-        .qp-foot {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-            padding: 0 12px 12px;
-        }
-        .qp-foot .qp-btn-primary { grid-column: 1 / -1; }
-
-        .qp-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 32px;
-            min-width: 0;
-            padding: 0 12px;
-            font-family: inherit;
-            font-size: 12px;
-            color: var(--el-text);
-            text-decoration: none;
-            background: var(--el-face);
-            border: none;
-            box-shadow: inset -1px -1px var(--el-edge), inset 1px 1px var(--el-highlight), inset -2px -2px var(--el-shadow), inset 2px 2px var(--el-face-light);
-            cursor: pointer;
-            touch-action: manipulation;
-            white-space: nowrap;
-        }
-
-        .qp-btn:hover { background: var(--el-face-light); }
-        .qp-btn:active:not(:disabled),
-        .qp-btn[aria-pressed="true"] { box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-edge), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-shadow); }
-        .qp-btn:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -4px; }
-        .qp-btn:disabled,
-        .qp-btn[aria-disabled="true"] { color: var(--el-disabled-text); cursor: default; text-shadow: 1px 1px 0 var(--el-highlight); }
-        .qp-btn[aria-disabled="true"] { pointer-events: none; }
-        /* the window's default button: the sign-in page's dark ring (.el-btn-primary) */
-        .qp-btn-primary { font-weight: bold; outline: 1px solid var(--el-edge); outline-offset: -1px; }
-
-        .qp-status { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-        /* Dark theme: the tokens above switch; no separate rules. */
-
-        /* Phones: bottom sheet with a compact poster */
-        @media (max-width: 560px) {
-            .qp-backdrop { align-items: flex-end; padding: 0; }
-            .qp-window {
-                width: 100%;
-                max-height: 92dvh;
-                padding-bottom: env(safe-area-inset-bottom, 0px);
-                animation-name: qp-sheet;
-            }
-            .qp-poster-frame { width: 104px; }
-            .qp-name { font-size: 16px; }
-            .qp-desc { -webkit-line-clamp: 3; line-clamp: 3; }
-            .qp-card { min-height: 160px; }
-            /* the site's phone .window-body padding (4px) would put text 7px from the edge;
-               match the button bar so text and buttons share one left/right edge */
-            #quickPickDialog .qp-body { padding: 10px 8px 10px; }
-            .qp-foot { padding: 0 8px 8px; }
-        }
-
-        @media (pointer: coarse) {
-            .qp-seg-btn, .qp-foot .qp-btn { min-height: 40px; }
-        }
-
-        @keyframes qp-sheet {
-            from { transform: translateY(24px); opacity: 0; }
-            to { transform: none; opacity: 1; }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .qp-window { animation: none; }
-        }
-    </style>
-    <style>
-        /* Discover's page frame: the pinned search bar and the content column. The palette is
-           el/tokens.css; windows, title bars and buttons are theme.css + el/components.css.
-           What stays here maps the windows Discover still draws the old way (the quick-pick
-           dialogs) onto the palette. */
-        .pinned-search-wrapper {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 1000;
-            background: var(--el-face);
-            border-bottom: 2px solid var(--el-shadow);
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-            /* PWA safe area for iPhone notch/Dynamic Island */
-            padding-top: env(safe-area-inset-top, 0px);
-        }
-        @media (prefers-color-scheme: dark) {
-            .pinned-search-wrapper { box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
-        }
-
-        .search-results-wrapper {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 80px 20px 20px 20px; /* Top padding to account for fixed search bar */
-            /* Add safe area to top padding for PWA mode */
-            padding-top: calc(80px + env(safe-area-inset-top, 0px));
-        }
-
-        .default-content {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 80px 20px 0 20px;
-            /* Room for the fixed search bar: its measured height (search_component.html
-               sets --el-search-h, safe area included) plus the 20px window gap. */
-            padding-top: calc(var(--el-search-h, 120px) + 20px);
-        }
-
-        @media (max-width: 768px) {
-            .search-results-wrapper {
-                padding-top: calc(90px + env(safe-area-inset-top, 0px)); /* Slightly more padding on mobile + safe area */
-            }
-        }
-
-        .discover-section {
-            margin-bottom: 40px;
-        }
-
-        /* 98.css sets body text to #222 in both themes; windows use the palette's text colour. */
-        .window { background-color: var(--el-face); color: var(--el-text); }
-
-        .window-body {
-            background-color: var(--el-face);
-            color: var(--el-text);
-            padding: 12px;
-        }
-
-        /* Status bar: the sign-in page's (.el-status-bar). 98.css draws the field with
-           light-theme greys (pale edges in dark); the box-shadow reset removes them. */
-        .status-bar {
-            display: flex;
-            align-items: center;
-            gap: 2px;
-            padding: 2px;
-            margin: 0;
-            background-color: var(--el-face);
-        }
-
-        .status-bar-field {
-            flex: 1 1 auto;
-            min-width: 0;
-            margin: 0;
-            padding: 2px 7px;
-            font-size: 11px;
-            color: var(--el-text);
-            background-color: transparent;
-            border: 1px solid var(--el-shadow);
-            border-right-color: var(--el-highlight);
-            border-bottom-color: var(--el-highlight);
-            box-shadow: none;
-        }
-        .status-bar-field:last-child:not(:first-child) { flex: 0 0 auto; }
-
-        .window-body .text-muted { color: var(--el-muted) !important; }
-
-        .window-body a { color: var(--el-text); }
-        .window-body a:hover { color: var(--el-text); opacity: 0.8; }
-
-    </style>
 {% endblock %}
