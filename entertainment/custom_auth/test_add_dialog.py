@@ -8,7 +8,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase, override_settings
 
 from books.models import Book
-from custom_auth.models import Watchlist
+from custom_auth.models import Genre, Watchlist
 from games.models import Game
 
 
@@ -48,6 +48,29 @@ class AddDialogSearchTests(TestCase):
         first, second = data['results']
         self.assertEqual((first['in_database'], first['in_watchlist'], first['local_id']), (True, True, book.id))
         self.assertEqual((second['in_database'], second['in_watchlist'], second['local_id']), (False, False, None))
+
+    def test_book_search_passes_on_the_description_and_moods(self):
+        docs = [{'id': '101', 'title': 'Dune Messiah', 'description': 'Paul is Emperor.',
+                 'moods': ['dark', 'reflective', 'tense', 'sad', 'hopeful', 'funny']}]
+        with mock.patch('books.views.BooksService') as svc:
+            svc.return_value.search_books.return_value = hardcover_payload(1, 100, docs)
+            hit = self.client.get('/books/search/', {'q': 'dune'}, secure=True).json()['results'][0]
+        self.assertEqual(hit['description'], 'Paul is Emperor.')
+        self.assertEqual(hit['moods'], ['dark', 'reflective', 'tense', 'sad', 'hopeful'])
+
+    def test_movie_and_tv_search_name_their_genres(self):
+        Genre.objects.create(name='Drama', tmdb_id=18)
+        Genre.objects.create(name='Sci-Fi & Fantasy', tmdb_id=10765)
+        found = {'page': 1, 'total_pages': 1, 'total_results': 1,
+                 'results': [{'id': 1, 'popularity': 1.0, 'genre_ids': [18, 10765, 99999]}]}
+        with mock.patch('movies.views.MoviesService') as svc:
+            svc.return_value.search_movies.return_value = json.loads(json.dumps(found))
+            movie = self.client.get('/movies/search/', {'query': 'x'}, secure=True).json()['results'][0]
+        with mock.patch('tvshows.views.TVShowsService') as svc:
+            svc.return_value.search_shows.return_value = json.loads(json.dumps(found))
+            show = self.client.get('/tvshows/search/', {'query': 'x'}, secure=True).json()['results'][0]
+        self.assertEqual(movie['genre_names'], ['Drama', 'Sci-Fi & Fantasy'])  # unknown ids are left out
+        self.assertEqual(show['genre_names'], ['Drama', 'Sci-Fi & Fantasy'])
 
     def test_game_search_gives_the_local_id_of_games_in_the_library(self):
         game = Game.objects.create(title='Hades', rawg_id=274755)

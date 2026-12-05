@@ -665,9 +665,13 @@ class TMDBTVSearchView(APIView):
             id__in=user_watchlist
         ).values_list('tmdb_id', flat=True)
         
+        # TMDB sends genre ids; the add dialog shows names (Genre holds TMDB's movie and TV lists)
+        genre_names = dict(Genre.objects.filter(tmdb_id__isnull=False).values_list('tmdb_id', 'name'))
+
         for show in sorted_shows:
             show['in_database'] = show['id'] in existing_show_ids
             show['in_watchlist'] = show['id'] in user_watchlist_tmdb_ids
+            show['genre_names'] = [genre_names[g] for g in show.get('genre_ids') or [] if g in genre_names]
             
         shows['results'] = sorted_shows
         return Response(shows, status=status.HTTP_200_OK)

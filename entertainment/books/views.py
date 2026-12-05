@@ -69,6 +69,9 @@ def _parse_search_hits(search_result):
             'series_names': doc.get('series_names', []),
             'featured_series': doc.get('featured_series'),
             'featured_series_position': doc.get('featured_series_position'),
+            # shown in the add dialog's details step
+            'description': doc.get('description') or '',
+            'moods': (doc.get('moods') or [])[:5],
         })
 
     # 'found' is the number of matches; 'out_of' is the size of Hardcover's whole index

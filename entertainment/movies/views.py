@@ -43,7 +43,7 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.management import call_command
 from django_q.tasks import async_task
-from custom_auth.models import CustomUser, Review
+from custom_auth.models import CustomUser, Review, Genre
 from django.db.models import Avg, Count, F
 from collections import defaultdict, Counter
 import json
@@ -220,9 +220,13 @@ class TMDBSearchView(APIView):
             id__in=user_watchlist
         ).values_list('tmdb_id', flat=True)
         
+        # TMDB sends genre ids; the add dialog shows names (Genre holds TMDB's movie and TV lists)
+        genre_names = dict(Genre.objects.filter(tmdb_id__isnull=False).values_list('tmdb_id', 'name'))
+
         for movie in sorted_movies:
             movie['in_database'] = movie['id'] in existing_movie_ids
             movie['in_watchlist'] = movie['id'] in user_watchlist_tmdb_ids
+            movie['genre_names'] = [genre_names[g] for g in movie.get('genre_ids') or [] if g in genre_names]
             
         movies['results'] = sorted_movies
         return Response(movies, status=status.HTTP_200_OK)
