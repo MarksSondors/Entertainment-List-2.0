@@ -18,6 +18,20 @@
     const TMDB = 'https://image.tmdb.org/t/p/';
     const year = s => (s ? String(s).slice(0, 4) : '');
     const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+    // details rows: [label, value]; empty values are dropped. A score names its source in the label.
+    const fmtDate = s => {
+        if (!s) return '';
+        const t = new Date(`${String(s).slice(0, 10)}T00:00:00Z`);
+        return isNaN(t) ? String(s) : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    };
+    const named = type => code => {
+        if (!code) return '';
+        try { const n = new Intl.DisplayNames(['en'], { type }).of(code); return n && n !== code ? n : ''; } catch (e) { return ''; }
+    };
+    const langName = named('language'), regionName = named('region');
+    const score = (src, v, max, n, one, many) => (v && n ? `${(+v).toFixed(1)} / ${max} on ${src} (${plural(n, one, many)})` : '');
+    const joinList = (arr, n) => (arr || []).filter(Boolean).slice(0, n || 99).join(', ');
+    const label = (arr, one, many, n) => ((arr || []).filter(Boolean).slice(0, n || 99).length === 1 ? one : many);
     async function getJSON(url, params) {
         const u = new URL(url, location.origin);
         Object.entries(params || {}).forEach(([k, v]) => u.searchParams.set(k, v));
@@ -56,6 +70,13 @@
                 return { items: (r.results || []).map(x => ({
                     id: x.id, title: x.title || x.original_title || '', year: year(x.release_date),
                     sub: '', overview: x.overview || '',
+                    rows: [
+                        ['Original title', x.original_title && x.original_title !== x.title ? x.original_title : ''],
+                        ['Released', fmtDate(x.release_date)],
+                        [label(x.genre_names, 'Genre', 'Genres'), joinList(x.genre_names)],
+                        ['Language', langName(x.original_language)],
+                        ['Rating', score('TMDB', x.vote_average, 10, x.vote_count, 'vote', 'votes')],
+                    ],
                     thumb: x.poster_path ? TMDB + 'w92' + x.poster_path : '',
                     poster: x.poster_path ? { value: x.poster_path, full: TMDB + 'w342' + x.poster_path } : null,
                     backdrop: x.backdrop_path ? { value: x.backdrop_path, full: TMDB + 'w780' + x.backdrop_path } : null,
@@ -76,6 +97,14 @@
                 return { items: (r.results || []).map(x => ({
                     id: x.id, title: x.name || x.original_name || '', year: year(x.first_air_date),
                     sub: '', overview: x.overview || '',
+                    rows: [
+                        ['Original title', x.original_name && x.original_name !== x.name ? x.original_name : ''],
+                        ['First aired', fmtDate(x.first_air_date)],
+                        [label(x.genre_names, 'Genre', 'Genres'), joinList(x.genre_names)],
+                        [label(x.origin_country, 'Country', 'Countries'), joinList((x.origin_country || []).map(regionName))],
+                        ['Language', langName(x.original_language)],
+                        ['Rating', score('TMDB', x.vote_average, 10, x.vote_count, 'vote', 'votes')],
+                    ],
                     thumb: x.poster_path ? TMDB + 'w92' + x.poster_path : '',
                     poster: x.poster_path ? { value: x.poster_path, full: TMDB + 'w342' + x.poster_path } : null,
                     backdrop: x.backdrop_path ? { value: x.backdrop_path, full: TMDB + 'w780' + x.backdrop_path } : null,
@@ -114,8 +143,16 @@
                     const bg = x.background_image || '';
                     return {
                         id: x.id, title, year: y, sub: platforms.slice(0, 3).join(', '),
-                        facts: [genres.slice(0, 3).join(', ')],
-                        overview: [platforms.length ? `Platforms: ${platforms.join(', ')}.` : '', x.metacritic ? `Metacritic score ${x.metacritic}.` : ''].filter(Boolean).join(' '),
+                        overview: '', // RAWG's search has no description
+                        rows: [
+                            ['Released', x.tba ? 'To be announced' : fmtDate(x.released)],
+                            [label(genres, 'Genre', 'Genres'), joinList(genres)],
+                            [label(platforms, 'Platform', 'Platforms'), joinList(platforms)],
+                            ['Metacritic', x.metacritic ? `${x.metacritic} / 100` : ''],
+                            ['Rating', score('RAWG', x.rating, 5, x.ratings_count, 'rating', 'ratings')],
+                            ['Playtime', x.playtime ? `${plural(x.playtime, 'hour', 'hours')} on average` : ''],
+                            ['Age rating', x.esrb_rating && x.esrb_rating.name ? `ESRB ${x.esrb_rating.name}` : ''],
+                        ],
                         thumb: bg ? bg.replace('/media/games/', '/media/resize/200/-/games/') : '',
                         poster: null, posterPending: true,
                         backdrop: bg ? { value: bg, full: bg.replace('/media/games/', '/media/resize/640/-/games/') } : null,
@@ -156,12 +193,19 @@
                     const fs = x.featured_series && x.featured_series.series;
                     const pos = x.featured_series_position;
                     const authors = (x.author_names || []).join(', ');
-                    const facts = [authors, x.pages ? `${x.pages} pages` : '', fs && fs.name ? `${fs.name}${pos ? ' #' + (+pos) : ''}` : ''].filter(Boolean);
-                    const rated = x.rating && x.ratings_count ? `Rated ${(+x.rating).toFixed(1)}/5 on Hardcover (${plural(x.ratings_count, 'rating', 'ratings')}).` : '';
-                    const genres = (x.genres || []).slice(0, 4).join(', ');
+                    const moods = joinList((x.moods || []).map(m => String(m).toLowerCase()));
                     return {
                         id: x.hardcover_id || x.id, title: x.title || '', year: x.release_year ? String(x.release_year) : '',
-                        sub: authors, facts, overview: [rated, genres ? `${genres}.` : ''].filter(Boolean).join(' '),
+                        sub: authors, subtitle: x.subtitle || '', overview: x.description || '',
+                        rows: [
+                            [(x.author_names || []).length > 1 ? 'Authors' : 'Author', authors],
+                            ['Published', x.release_year ? String(x.release_year) : ''],
+                            ['Pages', x.pages ? x.pages.toLocaleString() : ''],
+                            ['Series', fs && fs.name ? `${fs.name}${pos ? ' #' + (+pos) : ''}` : ''],
+                            [label(x.genres, 'Genre', 'Genres', 4), joinList(x.genres, 4)],
+                            [label(x.moods, 'Mood', 'Moods'), moods && moods[0].toUpperCase() + moods.slice(1)],
+                            ['Rating', score('Hardcover', x.rating, 5, x.ratings_count, 'rating', 'ratings')],
+                        ],
                         thumb: x.cover_url || '', poster: x.cover_url ? { value: x.cover_url, full: x.cover_url } : null,
                         backdrop: null, have: !!x.in_database, watch: !!x.in_watchlist,
                         href: x.local_id ? `/books/${x.local_id}/` : '',
@@ -205,8 +249,16 @@
 
     function showStep(s) {
         step = s;
+        root.dataset.step = s; // CSS: Details is as tall as its content, Find and Pictures fill the sheet
         root.querySelectorAll('.el-add-step').forEach(el => { el.hidden = el.dataset.step !== s; });
+        if (s === 'details') fitDesc();
         refreshButtons();
+    }
+
+    // "Read more" only when the clamp hides something; measured once the step is shown
+    function fitDesc() {
+        const desc = $('elAddDesc'), more = $('elAddMore');
+        more.hidden = desc.hidden || !desc.classList.contains('is-clamped') || desc.scrollHeight <= desc.clientHeight + 1;
     }
 
     // ---- Find
@@ -323,8 +375,16 @@
         const it = current();
         if (!it) return;
         $('elAddName').textContent = it.title;
-        const facts = it.facts || [it.sub];
-        $('elAddMeta').textContent = [it.year, ...facts.filter(Boolean)].join(' · ') || K.noun;
+        $('elAddMeta').textContent = it.subtitle || '';
+        $('elAddMeta').hidden = !it.subtitle;
+        const facts = $('elAddFacts');
+        facts.textContent = '';
+        (it.rows || []).filter(([, v]) => v).forEach(([k, v]) => {
+            const dt = document.createElement('dt'), dd = document.createElement('dd');
+            dt.textContent = k; dd.textContent = v;
+            facts.append(dt, dd);
+        });
+        facts.hidden = !facts.children.length;
         const have = $('elAddHave');
         have.hidden = !it.have;
         have.textContent = '';
@@ -337,8 +397,12 @@
                 have.append(a);
             }
         }
-        $('elAddDesc').textContent = it.overview;
-        $('elAddDesc').hidden = !it.overview;
+        const desc = $('elAddDesc');
+        // clamped to five lines, paragraph gaps closed up so the cut never lands on a blank line;
+        // "Read more" puts back the whole text as written (fitDesc)
+        desc.textContent = (it.overview || '').replace(/\s*\n\s*/g, '\n').trim();
+        desc.hidden = !it.overview;
+        desc.classList.add('is-clamped');
         setImg($('elAddPoster'), it.poster && it.poster.full, missing());
         $('elAddPosterBtn').disabled = !K.images || it.have;
         const bd = $('elAddBackdropBox');
@@ -355,6 +419,14 @@
         if (K.anime) $('elAddAnimeLabel').textContent = K.anime;
     }
 
+    $('elAddMore').addEventListener('click', () => {
+        const it = current();
+        $('elAddDesc').textContent = it ? (it.overview || '').trim() : $('elAddDesc').textContent;
+        $('elAddDesc').classList.remove('is-clamped');
+        $('elAddMore').hidden = true;
+        $('elAddDesc').focus({ preventScroll: true });
+    });
+
     async function toDetails() {
         const it = current();
         if (!it || busy) return;
@@ -369,7 +441,7 @@
             } catch (e) { /* keep the RAWG picture */ }
         }
         setStatus(it.have ? (it.watch ? 'Already on your watchlist.' : 'In the library; Add puts it on your watchlist.')
-            : K.images ? `Add ${it.title} as it is, or pick its pictures with Next.` : `Add ${it.title} to the library.`);
+            : K.images ? `Add ${it.title} as it is, or change its pictures first.` : `Add ${it.title} to the library.`);
     }
 
     // ---- Pictures

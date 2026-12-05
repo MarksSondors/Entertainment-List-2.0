@@ -1905,9 +1905,24 @@ body.el-dlg-open { overflow: hidden; }
 }
 
 /* ---------- Add dialog: find a movie, TV show, game or book, check it, add it ----------
-   One window height in every step and state, so the button bar never moves. */
+   Find and Pictures (lists) fill the sheet; Details is as tall as its content (a book's is
+   about a third of the sheet). The sheet is anchored at its bottom edge on every screen, so
+   the button bar holds still while the top edge moves. */
 
 .el-dlg-backdrop .el-add { height: min(640px, calc(100dvh - 32px)); }
+.el-add-backdrop[data-step="details"] .el-add { height: auto; max-height: min(640px, calc(100dvh - 32px)); }
+
+@media (min-width: 561px) {
+  /* a full-height window sits centred; a shorter one grows up from the same bottom line */
+  .el-add-backdrop { align-items: flex-end; padding-bottom: max(16px, calc((100dvh - 640px) / 2)); }
+}
+
+@supports (interpolate-size: allow-keywords) {
+  .el-add-backdrop .el-add { interpolate-size: allow-keywords; transition: height 160ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .el-add-backdrop .el-add { transition: none; }
+}
 
 .el-add .el-add-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .el-add .el-add-body[aria-busy="true"] .el-add-step { opacity: 0.45; cursor: progress; }
@@ -2042,6 +2057,20 @@ body.el-dlg-open { overflow: hidden; }
 .el-add-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .el-add-name { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
 .el-add-meta { margin: 0; color: var(--el-muted); }
+.el-add-meta[hidden] { display: none; }
+
+/* what the search API says about it: label / value rows beside the poster */
+.el-add-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 2px;
+  margin: 0;
+  line-height: 1.4;
+}
+.el-add-facts[hidden] { display: none; }
+.el-add-facts dt { margin: 0; color: var(--el-muted); font-weight: normal; }
+.el-add-facts dd { margin: 0; overflow-wrap: anywhere; }
 .el-add-have { margin: 0; font-weight: bold; }
 .el-add-have[hidden] { display: none; }
 .el-add .el-add-have a { color: var(--el-link); font-weight: normal; }
@@ -2049,12 +2078,41 @@ body.el-dlg-open { overflow: hidden; }
 .el-add-desc {
   margin: 0;
   line-height: 1.4;
+  white-space: pre-line; /* Hardcover descriptions keep their paragraph breaks */
   /* the whole synopsis: the step scrolls, the action bar does not move */
 }
 
 .el-add-desc[hidden] { display: none; }
+.el-add-desc:focus { outline: none; }
+.el-add-desc.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  overflow: hidden;
+}
 
-.el-add-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* "Read more": a link in the text, not a button; it opens the rest of the description in place */
+.el-add .el-add-more {
+  align-self: flex-start;
+  min-width: 0;
+  min-height: 0;
+  margin-top: -8px; /* sits under the last line, not a whole gap below it */
+  padding: 0;
+  font: inherit;
+  color: var(--el-link);
+  text-decoration: underline;
+  text-shadow: none;
+  background: none;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+.el-add .el-add-more[hidden] { display: none; }
+.el-add .el-add-more:focus-visible { outline: 1px dotted var(--el-text); outline-offset: 1px; }
+
+.el-add-pics { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: center; }
+.el-add-pics-btns { display: flex; flex-direction: column; gap: 6px; }
 .el-add-pics[hidden],
 .el-add-anime[hidden] { display: none; }
 
@@ -2130,6 +2188,7 @@ body.el-dlg-open { overflow: hidden; }
 
 @media (max-width: 560px) {
   .el-dlg-backdrop .el-add { height: 92dvh; }
+  .el-add-backdrop[data-step="details"] .el-add { max-height: 92dvh; }
   .el-add-find { padding: 10px 8px 0; }
   .el-add-list { margin-bottom: 10px; }
   .el-add-details,
@@ -2146,9 +2205,10 @@ body.el-dlg-open { overflow: hidden; }
   .el-add-row { grid-template-columns: 36px 1fr; }
   .el-add-row-title { font-size: 14px; }
   .el-add-row-meta { font-size: 12px; }
-  .el-add-foot .el-add-watch { min-height: 40px; }
+  .el-add .el-checkbox { min-height: 40px; }
   /* "Open movie" stays a link in the sentence, with a 33px tall hit area */
   .el-add .el-add-have a { display: inline-block; padding: 10px 0; margin: -10px 0; }
+  .el-add .el-add-more { padding: 10px 0; margin: -18px 0 -10px; } /* 37px tall hit area, same place */
 }
 
 /* ---------- 98.css guard ----------

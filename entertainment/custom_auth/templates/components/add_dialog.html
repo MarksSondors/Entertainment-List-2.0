@@ -2,11 +2,12 @@
 {% comment %}
 Add a movie, TV show, game or book: one dialog for all four (static/js/el-add.js).
 Find (search, pick a row) -> Details (picture, facts, options) -> Pictures (choose a poster
-or backdrop). The window keeps one height and one button bar in every step and state:
+or backdrop). Find and Pictures fill the sheet; Details is as tall as its content. The sheet is
+anchored at its bottom edge, so the one button bar holds still in every step and state:
 Add, Back and Next are only enabled or disabled, never renamed, moved or hidden.
 Openers kept for older callers: openModal(q), openTVShowModal(q), openGameModal(q), openBookModal(q).
 {% endcomment %}
-<div class="el-dlg-backdrop" id="elAddDialog" hidden
+<div class="el-dlg-backdrop el-add-backdrop" id="elAddDialog" hidden
      data-icon-movie="{% static 'images/win98/camera_vid.png' %}"
      data-icon-tv="{% static 'images/win98/network_television.png' %}"
      data-icon-game="{% static 'images/win98/solitaire.png' %}"
@@ -55,17 +56,22 @@ Openers kept for older callers: openModal(q), openTVShowModal(q), openGameModal(
                     </button>
                     <div class="el-add-info">
                         <h3 class="el-add-name" id="elAddName"></h3>
-                        <p class="el-add-meta" id="elAddMeta"></p>
+                        <p class="el-add-meta" id="elAddMeta" hidden></p>
                         <p class="el-add-have" id="elAddHave" hidden></p>
-                        <p class="el-add-desc" id="elAddDesc"></p>
+                        <dl class="el-add-facts" id="elAddFacts" hidden></dl>
                     </div>
                 </div>
-                <button type="button" class="el-add-backdrop-frame" id="elAddBackdropBox" aria-label="Choose another backdrop">
-                    <img id="elAddBackdrop" alt="" decoding="async">
-                </button>
+                <p class="el-add-desc" id="elAddDesc" tabindex="-1"></p>
+                <button type="button" class="el-add-more" id="elAddMore" hidden>Read more</button>
+                <!-- the two Change buttons sit under the poster; the backdrop beside them -->
                 <div class="el-add-pics" id="elAddPics">
-                    <button type="button" class="el-dlg-btn" id="elAddPickPoster">Change poster…</button>
-                    <button type="button" class="el-dlg-btn" id="elAddPickBackdrop">Change backdrop…</button>
+                    <div class="el-add-pics-btns">
+                        <button type="button" class="el-dlg-btn" id="elAddPickPoster">Change poster…</button>
+                        <button type="button" class="el-dlg-btn" id="elAddPickBackdrop">Change backdrop…</button>
+                    </div>
+                    <button type="button" class="el-add-backdrop-frame" id="elAddBackdropBox" aria-label="Choose another backdrop">
+                        <img id="elAddBackdrop" alt="" decoding="async">
+                    </button>
                 </div>
                 <label class="el-checkbox el-add-anime" id="elAddAnimeRow">
                     <input type="checkbox" id="elAddAnime">
