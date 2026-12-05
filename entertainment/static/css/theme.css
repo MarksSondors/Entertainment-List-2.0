@@ -114,7 +114,8 @@ html body .title-bar-text {
     margin-left: 10px !important;
     margin-right: 10px !important;
   }
-  html body #main-container .window:not(.window .window):not(.modal .window) {
+  /* not dialogs: a phone bottom sheet would stop 20px above the screen edge */
+  html body #main-container .window:not(.window .window):not(.modal .window):not([role="dialog"]) {
     margin-bottom: 20px !important;
   }
 }

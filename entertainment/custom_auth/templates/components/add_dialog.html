@@ -1,0 +1,97 @@
+{% load static %}
+{% comment %}
+Add a movie, TV show, game or book: one dialog for all four (static/js/el-add.js).
+Find (search, pick a row) -> Details (picture, facts, options) -> Pictures (choose a poster
+or backdrop). The window keeps one height and one button bar in every step and state:
+Add, Back and Next are only enabled or disabled, never renamed, moved or hidden.
+Openers kept for older callers: openModal(q), openTVShowModal(q), openGameModal(q), openBookModal(q).
+{% endcomment %}
+<div class="el-dlg-backdrop" id="elAddDialog" hidden
+     data-icon-movie="{% static 'images/win98/camera_vid.png' %}"
+     data-icon-tv="{% static 'images/win98/network_television.png' %}"
+     data-icon-game="{% static 'images/win98/solitaire.png' %}"
+     data-icon-book="{% static 'images/win98/document.png' %}"
+     data-url-movie-search="{% url 'tmdb_search' %}"
+     data-url-movie-images="{% url 'movie_images' %}"
+     data-url-movie-create="{% url 'movies-list' %}"
+     data-url-tv-search="{% url 'tmdb_tv_search' %}"
+     data-url-tv-images="{% url 'tv_show_images' %}"
+     data-url-tv-create="{% url 'tvshows-list' %}"
+     data-url-tv-task="{% url 'task-status' %}"
+     data-url-game-search="{% url 'rawg_search' %}"
+     data-url-game-poster="{% url 'game_poster' %}"
+     data-url-game-covers="{% url 'game_covers' %}"
+     data-url-game-backdrops="{% url 'game_backdrops' %}"
+     data-url-game-create="{% url 'games-list' %}"
+     data-url-book-search="{% url 'books:hardcover_search' %}"
+     data-url-book-add="{% url 'books:add_book' 0 %}">
+    <div class="window el-dlg el-add" role="dialog" aria-modal="true" aria-labelledby="elAddTitle">
+        <div class="title-bar">
+            <div class="title-bar-text el-dlg-title-text">
+                <img src="" alt="" class="el-dlg-title-icon" id="elAddIcon" width="16" height="16">
+                <span id="elAddTitle">Add Movie</span>
+            </div>
+            <div class="title-bar-controls">
+                <button type="button" aria-label="Close" data-add-close></button>
+            </div>
+        </div>
+
+        <div class="window-body el-dlg-body el-add-body" id="elAddBody">
+            {% csrf_token %}
+
+            <!-- Find -->
+            <div class="el-add-step el-add-find" data-step="find">
+                <label class="el-visually-hidden" for="elAddQuery">Search</label>
+                <input class="el-input el-add-query" id="elAddQuery" type="search" enterkeyhint="search"
+                       autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search movies…">
+                <div class="el-add-list" id="elAddList" role="listbox" aria-label="Results"></div>
+            </div>
+
+            <!-- Details -->
+            <div class="el-add-step el-add-details" data-step="details" hidden>
+                <div class="el-add-card">
+                    <button type="button" class="el-add-poster" id="elAddPosterBtn" aria-label="Choose another poster">
+                        <img id="elAddPoster" alt="" width="104" height="156" decoding="async">
+                    </button>
+                    <div class="el-add-info">
+                        <h3 class="el-add-name" id="elAddName"></h3>
+                        <p class="el-add-meta" id="elAddMeta"></p>
+                        <p class="el-add-have" id="elAddHave" hidden></p>
+                        <p class="el-add-desc" id="elAddDesc"></p>
+                    </div>
+                </div>
+                <button type="button" class="el-add-backdrop-frame" id="elAddBackdropBox" aria-label="Choose another backdrop">
+                    <img id="elAddBackdrop" alt="" decoding="async">
+                </button>
+                <div class="el-add-pics" id="elAddPics">
+                    <button type="button" class="el-dlg-btn" id="elAddPickPoster">Change poster…</button>
+                    <button type="button" class="el-dlg-btn" id="elAddPickBackdrop">Change backdrop…</button>
+                </div>
+                <label class="el-checkbox el-add-anime" id="elAddAnimeRow">
+                    <input type="checkbox" id="elAddAnime">
+                    <span class="el-checkbox-label" id="elAddAnimeLabel">This is an anime movie</span>
+                </label>
+            </div>
+
+            <!-- Pictures -->
+            <div class="el-add-step el-add-pick" data-step="pick" hidden>
+                <p class="el-add-pick-head" id="elAddPickHead">Posters</p>
+                <div class="el-add-grid" id="elAddGrid" role="listbox" aria-labelledby="elAddPickHead"></div>
+            </div>
+        </div>
+
+        <div class="el-dlg-foot el-add-foot">
+            <label class="el-checkbox el-add-watch">
+                <input type="checkbox" id="elAddWatch" checked>
+                <span class="el-checkbox-label">Add to my watchlist</span>
+            </label>
+            <button type="button" class="el-dlg-btn el-dlg-btn-primary" id="elAddGo" disabled>Add Movie</button>
+            <button type="button" class="el-dlg-btn" id="elAddBack" disabled>‹ Back</button>
+            <button type="button" class="el-dlg-btn" id="elAddNext" disabled>Next ›</button>
+        </div>
+        <div class="status-bar">
+            <p class="status-bar-field el-dlg-status" id="elAddStatus" aria-live="polite">Ready</p>
+        </div>
+    </div>
+</div>
+<script src="{% static 'js/el-add.js' %}" defer></script>

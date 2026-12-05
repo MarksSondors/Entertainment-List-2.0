@@ -1,0 +1,79 @@
+"""The add dialog (components/add_dialog.html, static/js/el-add.js) and the two search
+endpoints it reads for games and books."""
+import json
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
+from django.test import TestCase, override_settings
+
+from books.models import Book
+from custom_auth.models import Watchlist
+from games.models import Game
+
+
+LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+
+
+def hardcover_payload(found, out_of, docs):
+    return {'search': {'results': json.dumps({
+        'found': found, 'out_of': out_of,
+        'hits': [{'document': d} for d in docs],
+    })}}
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class AddDialogSearchTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='adder', email='adder@example.test', password='***')
+        self.client.force_login(self.user)
+
+    def test_book_search_counts_matches_not_the_whole_index(self):
+        docs = [{'id': '101', 'title': 'Dune'}, {'id': '102', 'title': 'Dune Messiah'}]
+        with mock.patch('books.views.BooksService') as svc:
+            svc.return_value.search_books.return_value = hardcover_payload(957, 2726395, docs)
+            data = self.client.get('/books/search/', {'q': 'dune'}, secure=True).json()
+        self.assertEqual(data['total'], 957)
+        self.assertEqual([r['title'] for r in data['results']], ['Dune', 'Dune Messiah'])
+
+    def test_book_search_gives_the_local_id_of_books_in_the_library(self):
+        book = Book.objects.create(title='Dune', hardcover_id=101)
+        Watchlist.objects.create(user=self.user, content_type=ContentType.objects.get_for_model(Book),
+                                 object_id=book.id)
+        docs = [{'id': '101', 'title': 'Dune'}, {'id': '102', 'title': 'Dune Messiah'}]
+        with mock.patch('books.views.BooksService') as svc:
+            svc.return_value.search_books.return_value = hardcover_payload(2, 100, docs)
+            data = self.client.get('/books/search/', {'q': 'dune'}, secure=True).json()
+        first, second = data['results']
+        self.assertEqual((first['in_database'], first['in_watchlist'], first['local_id']), (True, True, book.id))
+        self.assertEqual((second['in_database'], second['in_watchlist'], second['local_id']), (False, False, None))
+
+    def test_game_search_gives_the_local_id_of_games_in_the_library(self):
+        game = Game.objects.create(title='Hades', rawg_id=274755)
+        rawg = {'count': 2, 'next': None, 'previous': None,
+                'results': [{'id': 274755, 'name': 'Hades'}, {'id': 194817, 'name': 'Hades (2016)'}]}
+        with mock.patch('games.views.GamesService') as svc:
+            svc.return_value.search_games.return_value = rawg
+            data = self.client.get('/games/search/', {'query': 'hades'}, secure=True).json()
+        first, second = data['results']
+        self.assertEqual((first['in_database'], first['local_id']), (True, game.id))
+        self.assertEqual((second['in_database'], second['local_id']), (False, None))
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class AddDialogTemplateTests(TestCase):
+    def test_dialog_renders_with_every_endpoint(self):
+        from django.template.loader import render_to_string
+        from django.test import RequestFactory
+        request = RequestFactory().get('/discover/')
+        request.user = get_user_model().objects.create_user(
+            username='viewer', email='viewer@example.test', password='***')
+        html = render_to_string('components/add_dialog.html', request=request)
+        for attr in ('movie-search', 'movie-images', 'movie-create', 'tv-search', 'tv-images',
+                     'tv-create', 'tv-task', 'game-search', 'game-poster', 'game-covers',
+                     'game-backdrops', 'game-create', 'book-search', 'book-add'):
+            self.assertIn(f'data-url-{attr}="/', html)
+        self.assertIn('data-url-book-add="/books/add/0/"', html)
+        self.assertIn('csrfmiddlewaretoken', html)
+        self.assertIn('js/el-add', html)

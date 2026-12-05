@@ -7,10 +7,7 @@
     </div>
     
     <!-- Include Modal Components -->
-    {% include "components/movie_search_component.html" %}
-    {% include "components/tv_show_search_component.html" %}
-    {% include "components/game_search_component.html" %}
-    {% include "books/book_search_modal.html" %}
+    {% include "components/add_dialog.html" %}
     
     <!-- Include Scrollable Content Styles -->
     
@@ -1015,8 +1012,8 @@
     <style>
         /* Discover's page frame: the pinned search bar and the content column. The palette is
            el/tokens.css; windows, title bars and buttons are theme.css + el/components.css.
-           What stays here maps the windows Discover still draws the old way (the add-content
-           modals, the dialogs) onto the palette. */
+           What stays here maps the windows Discover still draws the old way (the quick-pick
+           dialogs) onto the palette. */
         .pinned-search-wrapper {
             position: fixed;
             top: 0;
@@ -1095,36 +1092,10 @@
         }
         .status-bar-field:last-child:not(:first-child) { flex: 0 0 auto; }
 
-        /* Posters in the add-content modals' previews keep their frame; Discover's own cards,
-           tiles and icons draw their own edges (this rule used to reach them too). */
-        :is(#movie-search-modal, #tv-show-search-modal, #game-search-modal, #book-search-modal) .window-body img {
-            border: 1px solid var(--el-shadow);
-            border-radius: 4px;
-            box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.25);
-        }
-
         .window-body .text-muted { color: var(--el-muted) !important; }
 
         .window-body a { color: var(--el-text); }
         .window-body a:hover { color: var(--el-text); opacity: 0.8; }
-
-        /* Progress bars in the add-content modals (Bootstrap .progress) */
-        .progress {
-            border: 1px solid var(--el-shadow);
-            border-right-color: var(--el-highlight);
-            border-bottom-color: var(--el-highlight);
-            background-color: var(--el-well);
-            border-radius: 0;
-            overflow: hidden;
-        }
-        .progress-bar {
-            background-color: var(--progress-bar) !important;
-            color: #fff !important;
-            text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.5);
-            transition: none;
-            border-radius: 0;
-            font-weight: bold;
-        }
 
     </style>
 {% endblock %}

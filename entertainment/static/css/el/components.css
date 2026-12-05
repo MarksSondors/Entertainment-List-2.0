@@ -1241,7 +1241,7 @@
 /* Kept from the old genre template, which set this for every window on Discover (modals
    included) on phones. Same specificity; Discover only. Removing it is a separate change. */
 @media (max-width: 768px) {
-  :where(body:has(#genreSection)) .window-body:not(.qp-backdrop *) { padding: 4px !important; }
+  :where(body:has(#genreSection)) .window-body:not(:is(.qp-backdrop, .el-dlg-backdrop) *) { padding: 4px !important; }
 }
 
 @media (prefers-reduced-motion: reduce) { .el-genre-tile.is-skeleton { animation: none; } }
@@ -1786,6 +1786,369 @@
   .ca-menu .ca-menu-item { min-height: 44px; font-size: 15px; }
   .el-tab { height: 36px; }
   .el-tab[aria-selected="true"] { height: 41px; }
+}
+
+/* ---------- Dialog: a window over a dimmed page; a bottom sheet on phones ----------
+   Taken from Discover's Quick Pick (.qp-*), which Makar picked: fixed button bar outside the
+   scrolling body, status bar, 16px title icon. The add dialog (components/add_dialog.html)
+   is the first user; Quick Pick and Watch Together can move onto it later. */
+
+body.el-dlg-open { overflow: hidden; }
+
+.el-dlg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000; /* above the fixed win98 navbar (9999) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.el-dlg-backdrop[hidden] { display: none; }
+
+/* .el-dlg-backdrop prefix: base.html gives phone windows margin-bottom 15px */
+.el-dlg-backdrop .el-dlg {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  animation: el-dlg-pop 140ms ease-out;
+}
+
+@keyframes el-dlg-pop {
+  from { transform: translateY(6px) scale(0.98); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.el-dlg-title-text { display: flex; align-items: center; gap: 4px; }
+.el-dlg-title-icon { width: 16px; height: 16px; image-rendering: pixelated; border: none !important; box-shadow: none !important; }
+
+/* .el-dlg prefix: Discover's page style sets .window-body { padding: 12px } */
+.el-dlg .el-dlg-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  font-size: 12px;
+  color: var(--el-text);
+}
+
+.el-dlg-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+
+.el-dlg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  min-width: 0;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--el-text);
+  text-decoration: none;
+  text-shadow: none;
+  background: var(--el-face);
+  border: none;
+  border-radius: 0;
+  box-shadow: inset -1px -1px var(--el-edge), inset 1px 1px var(--el-highlight), inset -2px -2px var(--el-shadow), inset 2px 2px var(--el-face-light);
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.el-dlg-btn:hover { background: var(--el-face-light); }
+.el-dlg-btn:active:not(:disabled) { box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-edge), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-shadow); }
+.el-dlg-btn:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -4px; }
+.el-dlg-btn:focus:not(:focus-visible) { outline: none; }
+.el-dlg-btn:disabled { color: var(--el-disabled-text); cursor: default; text-shadow: 1px 1px 0 var(--el-highlight); }
+.el-dlg-btn:disabled:hover { background: var(--el-face); }
+/* the window's default button: the sign-in page's dark ring (.el-btn-primary) */
+.el-dlg-btn-primary { font-weight: bold; outline: 1px solid var(--el-edge); outline-offset: -1px; }
+
+.el-dlg-status { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.el-dlg-status a { color: var(--el-link); }
+
+@media (prefers-color-scheme: dark) {
+  /* 98.css-style white emboss smears on a dark face; a flat grey reads as disabled */
+  .el-dlg-btn:disabled { text-shadow: none; }
+}
+
+@media (max-width: 560px) {
+  .el-dlg-backdrop { align-items: flex-end; padding: 0; }
+  .el-dlg-backdrop .el-dlg {
+    width: 100%;
+    max-height: 92dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation-name: el-dlg-sheet;
+  }
+  /* text and buttons share one left/right edge, 8px from the screen edge */
+  .el-dlg .el-dlg-body { padding: 10px 8px; }
+  .el-dlg-foot { padding: 0 8px 8px; }
+}
+
+@keyframes el-dlg-sheet {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .el-dlg-backdrop .el-dlg { animation: none; }
+}
+
+/* ---------- Add dialog: find a movie, TV show, game or book, check it, add it ----------
+   One window height in every step and state, so the button bar never moves. */
+
+.el-dlg-backdrop .el-add { height: min(640px, calc(100dvh - 32px)); }
+
+.el-add .el-add-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.el-add .el-add-body[aria-busy="true"] .el-add-step { opacity: 0.45; cursor: progress; }
+.el-add-step { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.el-add-step[hidden] { display: none; }
+
+/* Find: the field stays put, the list scrolls under it */
+.el-add-find { padding: 12px 12px 0; gap: 8px; }
+.el-add .el-add-query { flex: 0 0 auto; }
+
+.el-add-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 0 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--el-well);
+  color: var(--el-well-text);
+  border: 1px solid var(--el-edge);
+  border-right-color: var(--el-highlight);
+  border-bottom-color: var(--el-highlight);
+  box-shadow: inset 1px 1px 0 0 rgba(0, 0, 0, 0.32);
+}
+
+.el-add-row {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 2px 8px;
+  align-items: center;
+  min-height: 56px;
+  padding: 4px 8px 4px 4px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--el-face);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.el-add-row:focus { outline: none; }
+.el-add-row:focus-visible { outline: 1px dotted var(--el-well-text); outline-offset: -3px; }
+
+.el-add-thumb {
+  grid-row: 1 / span 2;
+  width: 32px;
+  height: 48px;
+  object-fit: cover;
+  display: block;
+  background: var(--el-face);
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.el-add-thumb.is-missing { object-fit: none; image-rendering: pixelated; }
+
+.el-add-row-title {
+  align-self: end;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.el-add-row-meta {
+  align-self: start;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--el-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.el-add-row[aria-selected="true"] { background: var(--el-selection); color: #ffffff; }
+.el-add-row[aria-selected="true"] .el-add-row-meta { color: #ffffff; }
+.el-add-row[aria-selected="true"]:focus-visible { outline-color: #ffffff; }
+
+.el-add-note {
+  margin: 0;
+  padding: 16px 12px;
+  font-size: 12px;
+  color: var(--el-muted);
+  text-align: center;
+}
+
+/* Details: the picked title, its pictures and the options */
+.el-add-details { padding: 12px; gap: 10px; overflow-y: auto; }
+
+.el-add-card { display: flex; gap: 12px; align-items: flex-start; }
+
+.el-add-poster,
+.el-add-backdrop-frame {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  display: block;
+  padding: 2px;
+  margin: 0;
+  min-width: 0;
+  background: var(--el-well);
+  border: none;
+  border-radius: 0;
+  box-shadow: inset -1px -1px var(--el-highlight), inset 1px 1px var(--el-shadow), inset -2px -2px var(--el-face-light), inset 2px 2px var(--el-edge);
+  cursor: pointer;
+  text-shadow: none;
+}
+
+.el-add-poster { width: 108px; aspect-ratio: 2 / 3; }
+.el-add-backdrop-frame { width: 100%; aspect-ratio: 16 / 9; }
+.el-add-backdrop-frame[hidden] { display: none; }
+
+/* the frame holds the size (aspect-ratio); the picture fills it, loaded or not */
+.el-add-poster img,
+.el-add-backdrop-frame img,
+.el-add-tile img {
+  position: absolute;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  object-fit: cover;
+  display: block;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.el-add-poster img.is-missing { object-fit: none; image-rendering: pixelated; }
+.el-add-poster:focus-visible,
+.el-add-backdrop-frame:focus-visible { outline: 1px dotted var(--el-text); outline-offset: 2px; }
+
+.el-add-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.el-add-name { margin: 0; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+.el-add-meta { margin: 0; color: var(--el-muted); }
+.el-add-have { margin: 0; font-weight: bold; }
+.el-add-have[hidden] { display: none; }
+.el-add .el-add-have a { color: var(--el-link); font-weight: normal; }
+
+.el-add-desc {
+  margin: 0;
+  line-height: 1.4;
+  /* the whole synopsis: the step scrolls, the action bar does not move */
+}
+
+.el-add-desc[hidden] { display: none; }
+
+.el-add-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.el-add-pics[hidden],
+.el-add-anime[hidden] { display: none; }
+
+/* Pictures: posters three across, backdrops two across */
+.el-add-pick { padding: 12px; gap: 8px; }
+.el-add-pick-head { margin: 0; color: var(--el-muted); }
+
+.el-add-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: start;
+  gap: 6px;
+  padding: 6px;
+  background: var(--el-well);
+  border: 1px solid var(--el-edge);
+  border-right-color: var(--el-highlight);
+  border-bottom-color: var(--el-highlight);
+}
+
+.el-add-grid.is-wide { grid-template-columns: repeat(2, 1fr); }
+
+.el-add-tile {
+  position: relative;
+  box-sizing: border-box;
+  display: block;
+  aspect-ratio: 2 / 3;
+  padding: 3px;
+  margin: 0;
+  min-width: 0;
+  background: var(--el-face);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+  text-shadow: none;
+}
+
+.el-add-tile img { inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
+.el-add-grid.is-wide .el-add-tile { aspect-ratio: 16 / 9; }
+
+/* chosen: a navy frame plus a tick, so it shows on any picture; the size does not change */
+.el-add-tile[aria-selected="true"] { background: var(--el-selection); }
+.el-add-tile[aria-selected="true"]::after {
+  content: '\2713';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 1px 5px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1.2;
+  color: #ffffff;
+  background: var(--el-selection);
+}
+.el-add-tile:focus-visible { outline: 1px dotted var(--el-well-text); outline-offset: 1px; }
+
+/* Button bar: watchlist box on top, Add across, Back and Next under it */
+.el-add-foot { grid-template-columns: 1fr 1fr; padding-top: 6px; border-top: 1px solid var(--el-shadow); box-shadow: inset 0 1px 0 var(--el-highlight); }
+.el-add-foot .el-add-watch { grid-column: 1 / -1; min-height: 32px; }
+.el-add-foot .el-dlg-btn-primary { grid-column: 1 / -1; }
+
+/* 98.css hides every checkbox (opacity 0) and base.html gives phone inputs min-height 38px */
+.el-add .el-checkbox input[type="checkbox"] { opacity: 1; min-height: 0; }
+
+/* 98.css: bare `button` gets min-width 75px; base.html gives phone buttons min-height 38px.
+   min-height must stay auto: at 0 a grid/flex track may shrink below the aspect-ratio height
+   (the backdrop rows were 11px apart with 93px tiles overlapping) */
+.el-add button:is(.el-add-poster, .el-add-backdrop-frame, .el-add-tile) { min-width: 0; min-height: auto; }
+
+@media (max-width: 560px) {
+  .el-dlg-backdrop .el-add { height: 92dvh; }
+  .el-add-find { padding: 10px 8px 0; }
+  .el-add-list { margin-bottom: 10px; }
+  .el-add-details,
+  .el-add-pick { padding: 10px 8px; }
+  .el-add-poster { width: 96px; }
+  .el-add-name { font-size: 18px; }
+}
+
+@media (pointer: coarse) {
+  .el-dlg-foot .el-dlg-btn,
+  .el-add-pics .el-dlg-btn { min-height: 40px; }
+  .el-add-row { min-height: 64px; }
+  .el-add-thumb { width: 36px; height: 54px; }
+  .el-add-row { grid-template-columns: 36px 1fr; }
+  .el-add-row-title { font-size: 14px; }
+  .el-add-row-meta { font-size: 12px; }
+  .el-add-foot .el-add-watch { min-height: 40px; }
+  /* "Open movie" stays a link in the sentence, with a 33px tall hit area */
+  .el-add .el-add-have a { display: inline-block; padding: 10px 0; margin: -10px 0; }
 }
 
 /* ---------- 98.css guard ----------
