@@ -135,13 +135,14 @@ class SteamGridDBService(BaseService):
         
         return None
     
-    def get_all_covers(self, game_name, limit=20):
+    def get_all_covers(self, game_name, limit=20, types=None):
         """
         Get all available covers/grids for a game for user selection.
         
         Args:
             game_name: Name of the game to search for
             limit: Maximum number of covers to return
+            types: 'static', 'animated' or both (default)
         
         Returns:
             List of cover dictionaries with url, width, height, etc.
@@ -156,7 +157,7 @@ class SteamGridDBService(BaseService):
             return []
         
         # Get all grids (no dimension filter for more variety)
-        grids = self.get_grids(game_id, limit=limit)
+        grids = self.get_grids(game_id, types=types, limit=limit)
         
         # Return list of cover info
         return [{

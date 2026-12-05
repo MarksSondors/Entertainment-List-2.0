@@ -276,7 +276,8 @@ class GameCoversView(APIView):
             if not steamgriddb.api_key:
                 return Response({"results": [], "error": "SteamGridDB API key not configured"}, status=status.HTTP_200_OK)
             
-            covers = steamgriddb.get_all_covers(game_name, limit=20)
+            # static only: an animated grid's thumbnail is a .webm, which a poster <img> cannot show
+            covers = steamgriddb.get_all_covers(game_name, limit=20, types='static')
             return Response({"results": covers}, status=status.HTTP_200_OK)
         except Exception as e:
             return Response({"results": [], "error": str(e)}, status=status.HTTP_200_OK)
