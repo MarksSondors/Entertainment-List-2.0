@@ -71,7 +71,8 @@ def _parse_search_hits(search_result):
             'featured_series_position': doc.get('featured_series_position'),
         })
 
-    total_count = raw_results.get('out_of', len(hits))
+    # 'found' is the number of matches; 'out_of' is the size of Hardcover's whole index
+    total_count = raw_results.get('found', len(hits))
     return hits, total_count
 
 
@@ -101,9 +102,9 @@ class HardcoverSearchView(APIView):
         hits, total_count = _parse_search_hits(search_data)
 
         hardcover_ids = [h['hardcover_id'] for h in hits if h['hardcover_id']]
-        in_db_ids = set(
+        local_ids = dict(
             Book.objects.filter(hardcover_id__in=hardcover_ids)
-            .values_list('hardcover_id', flat=True)
+            .values_list('hardcover_id', 'id')
         )
 
         book_content_type = ContentType.objects.get_for_model(Book)
@@ -122,7 +123,8 @@ class HardcoverSearchView(APIView):
 
         for hit in hits:
             hid = hit['hardcover_id']
-            hit['in_database'] = hid in in_db_ids
+            hit['in_database'] = hid in local_ids
+            hit['local_id'] = local_ids.get(hid)  # the book page is /books/<local id>/
             hit['in_watchlist'] = hid in watchlist_hardcover_ids
 
         return Response({
