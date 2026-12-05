@@ -1,10 +1,11 @@
 {% load static %}
 {% comment %}
 Add a movie, TV show, game or book: one dialog for all four (static/js/el-add.js).
-Find (search, pick a row) -> Details (picture, facts, options) -> Pictures (choose a poster
-or backdrop). Find and Pictures fill the sheet; Details is as tall as its content. The sheet is
-anchored at its bottom edge, so the one button bar holds still in every step and state:
-Add, Back and Next are only enabled or disabled, never renamed, moved or hidden.
+Find (tap a result) -> Details (picture, facts, options) -> a picker for the poster or the
+backdrop, which returns to Details on a tap. Back goes one level out. Find and the picker fill
+the sheet; Details is as tall as its content. The sheet is anchored at its bottom edge, so the
+one button bar holds still in every step and state: Back and Add are only enabled or
+disabled, never renamed, moved or hidden.
 Openers kept for older callers: openModal(q), openTVShowModal(q), openGameModal(q), openBookModal(q).
 {% endcomment %}
 <div class="el-dlg-backdrop el-add-backdrop" id="elAddDialog" hidden
@@ -23,6 +24,7 @@ Openers kept for older callers: openModal(q), openTVShowModal(q), openGameModal(
      data-url-game-poster="{% url 'game_poster' %}"
      data-url-game-covers="{% url 'game_covers' %}"
      data-url-game-backdrops="{% url 'game_backdrops' %}"
+     data-url-game-screenshots="{% url 'game_screenshots' %}"
      data-url-game-create="{% url 'games-list' %}"
      data-url-book-search="{% url 'books:hardcover_search' %}"
      data-url-book-add="{% url 'books:add_book' 0 %}">
@@ -55,7 +57,7 @@ Openers kept for older callers: openModal(q), openTVShowModal(q), openGameModal(
                         <img id="elAddPoster" alt="" width="104" height="156" decoding="async">
                     </button>
                     <div class="el-add-info">
-                        <h3 class="el-add-name" id="elAddName"></h3>
+                        <h3 class="el-add-name" id="elAddName" tabindex="-1"></h3>
                         <p class="el-add-meta" id="elAddMeta" hidden></p>
                         <p class="el-add-have" id="elAddHave" hidden></p>
                         <dl class="el-add-facts" id="elAddFacts" hidden></dl>
@@ -81,7 +83,7 @@ Openers kept for older callers: openModal(q), openTVShowModal(q), openGameModal(
 
             <!-- Pictures -->
             <div class="el-add-step el-add-pick" data-step="pick" hidden>
-                <p class="el-add-pick-head" id="elAddPickHead">Posters</p>
+                <p class="el-add-pick-head" id="elAddPickHead" tabindex="-1">Posters</p>
                 <div class="el-add-grid" id="elAddGrid" role="listbox" aria-labelledby="elAddPickHead"></div>
             </div>
         </div>
@@ -91,9 +93,8 @@ Openers kept for older callers: openModal(q), openTVShowModal(q), openGameModal(
                 <input type="checkbox" id="elAddWatch" checked>
                 <span class="el-checkbox-label">Add to my watchlist</span>
             </label>
-            <button type="button" class="el-dlg-btn el-dlg-btn-primary" id="elAddGo" disabled>Add Movie</button>
             <button type="button" class="el-dlg-btn" id="elAddBack" disabled>‹ Back</button>
-            <button type="button" class="el-dlg-btn" id="elAddNext" disabled>Next ›</button>
+            <button type="button" class="el-dlg-btn el-dlg-btn-primary" id="elAddGo" disabled>Add Movie</button>
         </div>
         <div class="status-bar">
             <p class="status-bar-field el-dlg-status" id="elAddStatus" aria-live="polite">Ready</p>

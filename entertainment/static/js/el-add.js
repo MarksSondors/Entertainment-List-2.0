@@ -1,6 +1,8 @@
 /* Add a movie, TV show, game or book (components/add_dialog.html).
-   Find -> Details -> Posters -> Backdrops. One window, one button bar: Add, Back and Next keep
-   their place and label in every step and state; only enabled/disabled changes. Loading dims
+   Find: tap a result to open it. Details: Add, or change the poster or backdrop. A picture
+   picker opens from Details; tapping a picture uses it and goes straight back. Back always
+   goes one level out (picker -> Details -> Find). One button bar, Back and Add, in the same
+   place and with the same labels in every step; only enabled/disabled changes. Loading dims
    the content instead of replacing it. */
 (function () {
     'use strict';
@@ -11,7 +13,7 @@
     const $ = id => document.getElementById(id);
     const d = root.dataset;
     const body = $('elAddBody'), list = $('elAddList'), query = $('elAddQuery'), grid = $('elAddGrid');
-    const goBtn = $('elAddGo'), backBtn = $('elAddBack'), nextBtn = $('elAddNext');
+    const goBtn = $('elAddGo'), backBtn = $('elAddBack');
     const watch = $('elAddWatch'), anime = $('elAddAnime'), status = $('elAddStatus');
     const csrf = () => (root.querySelector('input[name=csrfmiddlewaretoken]') || {}).value || '';
 
@@ -167,15 +169,21 @@
                 return r.poster_url ? { value: r.poster_url, full: r.poster_url } : null;
             },
             async images(item) {
-                const [c, b] = await Promise.all([
+                const [c, b, s] = await Promise.all([
                     getJSON(d.urlGameCovers, { name: item.rawgName }).catch(() => ({})),
                     getJSON(d.urlGameBackdrops, { game_id: item.id }).catch(() => ({})),
+                    getJSON(d.urlGameScreenshots, { game_id: item.id }).catch(() => ({})),
                 ]);
+                // RAWG has one or two background pictures per game; its screenshots are the same size and shape
+                const seen = new Set();
+                const wide = [...(b.results || []), ...(s.results || [])].map(x => x.image).filter(u => u && !seen.has(u) && seen.add(u));
+                const small = u => u.replace(/\/media\/(games|screenshots)\//, '/media/resize/420/-/$1/');
                 return {
-                    // SteamGridDB "grids" come tall and wide; a poster is the tall kind
-                    posters: (c.results || []).filter(x => !(x.width && x.height) || x.height > x.width)
-                        .slice(0, 60).map(x => ({ thumb: x.thumb || x.url, value: x.url, full: x.url })),
-                    backdrops: (b.results || []).slice(0, 60).map(x => ({ thumb: (x.image || '').replace(/\/media\/(games|screenshots)\//, '/media/resize/420/-/$1/'), value: x.image, full: x.image })),
+                    // SteamGridDB "grids" come tall and wide; a poster is the tall kind. An <img> cannot
+                    // show an animated grid's .webm thumbnail, so those use the picture itself.
+                    posters: (c.results || []).filter(x => x.url && (!(x.width && x.height) || x.height > x.width))
+                        .slice(0, 60).map(x => ({ thumb: x.thumb && !/\.webm$/i.test(x.thumb) ? x.thumb : x.url, value: x.url, full: x.url })),
+                    backdrops: wide.slice(0, 60).map(u => ({ thumb: small(u), value: u, full: u })),
                 };
             },
             async add(item, opts) {
@@ -233,16 +241,9 @@
     const canAdd = it => !!it && !(it.have && (it.watch || !watch.checked));
 
     function refreshButtons() {
-        const it = current();
-        goBtn.disabled = busy || !canAdd(it);
+        // Find shows a list, not one item, so there is nothing to add yet
+        goBtn.disabled = busy || step === 'find' || !canAdd(current());
         backBtn.disabled = busy || step === 'find';
-        let next = false;
-        if (it) {
-            if (step === 'find') next = true;
-            else if (step === 'details') next = !!K.images && !it.have;
-            else if (step === 'pick') next = pickWhat === 'posters' && hasBackdrops();
-        }
-        nextBtn.disabled = busy || !next;
         body.setAttribute('aria-busy', busy ? 'true' : 'false');
     }
     function hasBackdrops() { return kind !== 'book'; }
@@ -253,6 +254,10 @@
         root.querySelectorAll('.el-add-step').forEach(el => { el.hidden = el.dataset.step !== s; });
         if (s === 'details') fitDesc();
         refreshButtons();
+        // focus left on a control the step just hid moves to the new step's heading
+        const head = s === 'details' ? $('elAddName') : s === 'pick' ? $('elAddPickHead') : null;
+        const a = document.activeElement;
+        if (head && (!a || !root.contains(a) || a.offsetParent === null)) head.focus({ preventScroll: true });
     }
 
     // "Read more" only when the clamp hides something; measured once the step is shown
@@ -332,7 +337,7 @@
             page += 1; pages = r.pages; total = r.total;
             items = items.concat(r.items);
             renderList(more);
-            setStatus(items.length ? `${plural(total, K.one, K.nouns)} found` : `No ${K.nouns} found`);
+            setStatus(items.length ? `${plural(total, K.one, K.nouns)} found. Pick one to see it.` : `No ${K.nouns} found`);
         } catch (e) {
             if (mine !== seq) return;
             setStatus('Search failed. Check the connection and try again.');
@@ -346,15 +351,15 @@
     query.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => search(false), 350); });
     query.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); clearTimeout(typing); if (query.value.trim() !== q) search(false); else if (items.length) select(Math.max(sel, 0), true); }
+        // arrow keys move through the results; Enter on one opens it
         else if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); select(Math.max(sel, 0), true); }
     });
     list.addEventListener('scroll', () => { if (list.scrollTop + list.clientHeight > list.scrollHeight - 200) search(true); });
     list.addEventListener('click', e => {
         const row = e.target.closest('.el-add-row');
         if (!row || busy) return;
-        const i = +row.dataset.i;
-        if (i === sel && e.detail > 1) { toDetails(); return; } // double click / tap
-        select(i, false);
+        select(+row.dataset.i, false);
+        toDetails(); // one tap opens it
     });
     list.addEventListener('keydown', e => {
         if (!items.length) return;
@@ -474,14 +479,7 @@
         const chosen = pickWhat === 'posters' ? it.poster : it.backdrop;
         grid.textContent = '';
         $('elAddPickHead').textContent = `${pickWhat === 'posters' ? 'Posters' : 'Backdrops'} (${arr.length})`;
-        if (!arr.length) {
-            const p = document.createElement('p');
-            p.className = 'el-add-note';
-            p.style.gridColumn = '1 / -1';
-            p.textContent = `No ${pickWhat} found. The current one stays.`;
-            grid.append(p);
-            return;
-        }
+        if (!arr.length) { noPics(); return; }
         const frag = document.createDocumentFragment();
         arr.forEach((x, i) => {
             const b = document.createElement('button');
@@ -493,13 +491,37 @@
             b.dataset.i = i;
             const img = document.createElement('img');
             img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-            img.onerror = () => b.remove(); // a dead link is not a choice
+            img.onerror = () => { // a dead link is not a choice
+                b.remove();
+                if (!grid.querySelector('.el-add-tile')) noPics(arr.length); // found, but none would load
+            };
             img.src = x.thumb;
             b.append(img);
             frag.append(b);
         });
         grid.append(frag);
-        setStatus(`Tap a ${pickWhat === 'posters' ? 'poster' : 'backdrop'} to use it.`);
+        setStatus(`Pick a ${pickWhat === 'posters' ? 'poster' : 'backdrop'} to use it, or Back to keep the current one.`);
+    }
+
+    function noPics(failed) {
+        grid.textContent = '';
+        $('elAddPickHead').textContent = pickWhat === 'posters' ? 'Posters' : 'Backdrops';
+        const p = document.createElement('p');
+        p.className = 'el-add-note';
+        p.style.gridColumn = '1 / -1';
+        const what = failed ? `None of the ${plural(failed, pickWhat.slice(0, -1), pickWhat)} would load.` : `No ${pickWhat} found.`;
+        p.textContent = `${what} Back keeps the current one.`;
+        grid.append(p);
+        setStatus(what);
+    }
+
+    // leave the picker for Details, focus on what opened it
+    function backToDetails(msg) {
+        renderDetails();
+        showStep('details');
+        setStatus(msg);
+        const opener = $(pickWhat === 'posters' ? 'elAddPickPoster' : 'elAddPickBackdrop');
+        if (opener && !opener.disabled) opener.focus({ preventScroll: true });
     }
 
     grid.addEventListener('click', e => {
@@ -507,9 +529,7 @@
         if (!b || busy) return;
         const it = current(), x = pics[pickWhat][+b.dataset.i];
         if (pickWhat === 'posters') it.poster = { value: x.value, full: x.full }; else it.backdrop = { value: x.value, full: x.full };
-        grid.querySelectorAll('.el-add-tile').forEach(t => t.setAttribute('aria-selected', t === b ? 'true' : 'false'));
-        renderDetails();
-        setStatus(`${pickWhat === 'posters' ? 'Poster' : 'Backdrop'} ${+b.dataset.i + 1} chosen.`);
+        backToDetails(`${pickWhat === 'posters' ? 'Poster' : 'Backdrop'} ${+b.dataset.i + 1} chosen.`);
     });
 
     $('elAddPosterBtn').addEventListener('click', () => toPick('posters'));
@@ -517,17 +537,15 @@
     $('elAddPickPoster').addEventListener('click', () => toPick('posters'));
     $('elAddPickBackdrop').addEventListener('click', () => toPick('backdrops'));
 
-    // ---- the button bar
-    nextBtn.addEventListener('click', () => {
-        if (step === 'find') toDetails();
-        else if (step === 'details') toPick('posters');
-        else if (step === 'pick' && pickWhat === 'posters') toPick('backdrops');
-    });
+    // ---- the button bar: Back goes one level out
     backBtn.addEventListener('click', () => {
         if (busy) return;
-        if (step === 'pick' && pickWhat === 'backdrops') toPick('posters');
-        else if (step === 'pick') { renderDetails(); showStep('details'); setStatus('Ready'); }
-        else if (step === 'details') { showStep('find'); select(sel, true); }
+        if (step === 'pick') backToDetails(`${pickWhat === 'posters' ? 'Poster' : 'Backdrop'} unchanged.`);
+        else if (step === 'details') {
+            showStep('find');
+            select(sel, true); // the one you came from stays marked and focused
+            setStatus(`${plural(total, K.one, K.nouns)} found. Pick one to see it.`);
+        }
     });
     watch.addEventListener('change', refreshButtons);
 

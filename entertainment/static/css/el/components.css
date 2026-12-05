@@ -2083,7 +2083,7 @@ body.el-dlg-open { overflow: hidden; }
 }
 
 .el-add-desc[hidden] { display: none; }
-.el-add-desc:focus { outline: none; }
+.el-add-desc:focus, .el-add-name:focus, .el-add-pick-head:focus { outline: none; }
 .el-add-desc.is-clamped {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -2174,9 +2174,8 @@ body.el-dlg-open { overflow: hidden; }
 .el-add-tile:focus-visible { outline: 1px dotted var(--el-well-text); outline-offset: 1px; }
 
 /* Button bar: watchlist box on top, Add across, Back and Next under it */
-.el-add-foot { grid-template-columns: 1fr 1fr; padding-top: 6px; border-top: 1px solid var(--el-shadow); box-shadow: inset 0 1px 0 var(--el-highlight); }
+.el-add-foot { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); padding-top: 6px; border-top: 1px solid var(--el-shadow); box-shadow: inset 0 1px 0 var(--el-highlight); }
 .el-add-foot .el-add-watch { grid-column: 1 / -1; min-height: 32px; }
-.el-add-foot .el-dlg-btn-primary { grid-column: 1 / -1; }
 
 /* 98.css hides every checkbox (opacity 0) and base.html gives phone inputs min-height 38px */
 .el-add .el-checkbox input[type="checkbox"] { opacity: 1; min-height: 0; }

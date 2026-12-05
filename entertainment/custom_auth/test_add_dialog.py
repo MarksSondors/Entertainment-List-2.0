@@ -83,6 +83,23 @@ class AddDialogSearchTests(TestCase):
         self.assertEqual((first['in_database'], first['local_id']), (True, game.id))
         self.assertEqual((second['in_database'], second['local_id']), (False, None))
 
+    def test_game_covers_are_static_pictures(self):
+        # an animated SteamGridDB grid's thumbnail is a .webm, which a poster <img> cannot show
+        with mock.patch('games.views.SteamGridDBService') as svc:
+            svc.return_value.api_key = 'k'
+            svc.return_value.get_all_covers.return_value = [{'url': 'https://cdn2.steamgriddb.com/grid/a.png'}]
+            data = self.client.get('/games/covers/', {'name': 'Hades'}, secure=True).json()
+        svc.return_value.get_all_covers.assert_called_once_with('Hades', limit=20, types='static')
+        self.assertEqual(len(data['results']), 1)
+
+    def test_steamgriddb_passes_the_picture_type_on(self):
+        from api.services.steamgriddb import SteamGridDBService
+        s = SteamGridDBService()
+        with mock.patch.object(s, 'search_games', return_value=[{'id': 7}]), \
+                mock.patch.object(s, '_get', return_value={'data': []}) as get:
+            s.get_all_covers('Hades', types='static')
+        self.assertEqual(get.call_args.kwargs['params']['types'], 'static')
+
 
 @override_settings(CACHES=LOCMEM_CACHE)
 class AddDialogTemplateTests(TestCase):
@@ -95,8 +112,12 @@ class AddDialogTemplateTests(TestCase):
         html = render_to_string('components/add_dialog.html', request=request)
         for attr in ('movie-search', 'movie-images', 'movie-create', 'tv-search', 'tv-images',
                      'tv-create', 'tv-task', 'game-search', 'game-poster', 'game-covers',
-                     'game-backdrops', 'game-create', 'book-search', 'book-add'):
+                     'game-backdrops', 'game-screenshots', 'game-create', 'book-search', 'book-add'):
             self.assertIn(f'data-url-{attr}="/', html)
         self.assertIn('data-url-book-add="/books/add/0/"', html)
         self.assertIn('csrfmiddlewaretoken', html)
         self.assertIn('js/el-add', html)
+        # one button bar: Back and Add, no Next
+        self.assertIn('id="elAddBack"', html)
+        self.assertIn('id="elAddGo"', html)
+        self.assertNotIn('elAddNext', html)
