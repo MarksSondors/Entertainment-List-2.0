@@ -68,9 +68,9 @@ class MoviePageImagesAndPredictionTests(TestCase):
         Watchlist.objects.create(user=self.user, content_type=ContentType.objects.get_for_model(Movie),
                                  object_id=self.movie.id)
         html = self.client.get(reverse('watchlist_page')).content.decode()
-        self.assertIn('/t/p/w342/poster.jpg', html)
+        # the page's rows draw 32x48 thumbnails from the embedded data
+        self.assertIn('/t/p/w154/poster.jpg', html)
         self.assertNotIn('/t/p/original/poster.jpg', html)
-        self.assertRegex(html, r'<img loading="lazy" decoding="async" src="[^"]*/t/p/w342/poster\.jpg"')
         api = self.client.get('/api/watchlist/').content.decode()
         self.assertIn('/t/p/w342/poster.jpg', api)
         self.assertNotIn('/t/p/original/', api)

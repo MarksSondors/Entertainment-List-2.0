@@ -456,6 +456,13 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
   2 px apart (Win98).
 - **Tabs (`el-tabs`, `el-tab`, `el-tab-panel`):** Win98 property-sheet tabs; the selected tab is
   taller and overlaps the panel's top edge so the two read as one sheet.
+- **Watchlist (`el-wl-*`):** one window. A tab per type with its count, then search, sort, genre
+  and country (two rows on phones, one from 768 px), then TV's Watching / Not started / Finished,
+  then one sunken list of 64 px rows: a 40 × 60 thumbnail, the title, one line of facts joined by
+  " · ", then a progress bar or the scores, and a remove button (32 px, 44 px on touch). Rows are
+  one column on phones, two from 768 px, three from 1280 px, drawn 40 at a time. Remove takes
+  the row out at once and shows Undo above the navbar for 6 s; the request is sent only if the
+  Undo is not pressed. The view (tab, group, search, filters, sort) is kept in the URL.
 
 ## Do's and Don'ts
 
@@ -472,7 +479,7 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
 - **Do** use the tokens. New tokens go in `el/tokens.css` (light and dark) and in this file.
 - **Do** build new UI from `el/components.css` (`el-window`, `el-title-bar`, `el-field`, `el-input`,
   `el-btn`, `el-btn-primary`, `el-checkbox`, `el-alert`, `el-status-bar`, `el-combo` + `el-listbox`,
-  `el-result`, `el-chip`, `el-search`, `el-card`, `el-progress`, `el-tabs`, `el-dlg`). A new
+  `el-result`, `el-chip`, `el-search`, `el-card`, `el-progress`, `el-tabs`, `el-dlg`, `el-wl`). A new
   shared component goes there, with the `el-` prefix, so
   it cannot collide with 98.css, Bootstrap or old page CSS. While inner pages still load 98.css, add
   the component's `button`/`input` overrides to the "98.css guard" block in the same file.
@@ -497,6 +504,8 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
   labelled TMDB, otherwise no rating.
 - **Do** put many items in one side-scrolling row rather than a tall grid when the screen is
   short of height.
+- **Do** show a long list (hundreds of items) as compact rows with search and filters, not as
+  cards. Build only the part on screen; the watchlist draws 40 rows at a time.
 - **Do** add the host of any new external picture to `img-src` in the Content-Security-Policy
   (`traefik/dynamic_conf.yml`). The preview has no CSP, so a missing host only shows on the live
   site.
@@ -514,8 +523,9 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
 | area | follows this file |
 |---|---|
 | Sign-in page | yes: built from `el/tokens.css`, `el/fonts.css`, `el/components.css` |
-| Inner pages | same three files. Palette, font, window frame, title bar, buttons: yes, via `theme.css` (maps old classes and token names onto them). Markup on `el-*` classes, type scale, CSS delivery, touch sizes: not yet, one component at a time. 35 templates besides `base.html` still carry a `<style>` block (4 of them components) |
+| Inner pages | same three files. Palette, font, window frame, title bar, buttons: yes, via `theme.css` (maps old classes and token names onto them). Markup on `el-*` classes, type scale, CSS delivery, touch sizes: not yet, one component at a time. 34 templates besides `base.html` still carry a `<style>` block (3 of them components) |
 | Discover | yes for CSS delivery: no `<style>` block and one inline style (a computed column count). Its sections, search, add dialog and pick dialogs are `el-*` components; its windows still use 98.css's `.window` markup, coloured by the `el-page-discover` block |
+| Watchlist | yes: `el-wl-*` component, tabs and segment buttons from the shared set, no `<style>` block, no inline style |
 | Explorer | no dark mode |
 
 Measured findings and their status are kept with the agent tooling, in the
