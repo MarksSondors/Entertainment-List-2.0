@@ -484,6 +484,12 @@ def update_single_tvshow(tvshow_id, update_people=False):
             tvdb_id = data['external_ids'].get('tvdb_id')
             if tvdb_id and tvdb_id != tvshow.tvdb_id:
                 updates['tvdb_id'] = tvdb_id
+            # TMDB can list the IMDb ID after a show was imported, and the
+            # create path reads it only once. Only write a truthy value, so a
+            # missing/empty payload never wipes an ID we already have.
+            imdb_id = data['external_ids'].get('imdb_id')
+            if imdb_id and imdb_id != tvshow.imdb_id:
+                updates['imdb_id'] = imdb_id
 
         if data.get('status') != tvshow.status:
             updates['status'] = data.get('status')

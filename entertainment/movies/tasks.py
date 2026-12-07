@@ -233,6 +233,11 @@ def update_single_movie(movie_id, update_people=False):
         # missing/zero payload never wipes a runtime we already have.
         if data.get('runtime') and data.get('runtime') != movie.runtime:
             updates['runtime'] = data.get('runtime')
+
+        # TMDB can add the IMDb ID after a movie was imported, and the create
+        # path reads it only once. Same truthy-only rule as runtime.
+        if data.get('imdb_id') and data.get('imdb_id') != movie.imdb_id:
+            updates['imdb_id'] = data.get('imdb_id')
         
         # Update trailer if available
         if 'videos' in data and data['videos'].get('results'):
