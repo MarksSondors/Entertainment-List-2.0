@@ -463,6 +463,16 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
   one column on phones, two from 768 px, three from 1280 px, drawn 40 at a time. Remove takes
   the row out at once and shows Undo above the navbar for 6 s; the request is sent only if the
   Undo is not pressed. The view (tab, group, search, filters, sort) is kept in the URL.
+- **Profile (`el-pf-*`):** one window. The person first: a 64 px picture that opens full size,
+  name, online status and "Rating since"; on your own profile, Statistics and Settings buttons.
+  Under that a status bar of three facts (ratings, average, hours watched) and the latest
+  episode. Then Top rated (a tab per type with its title count, one side-scrolling row of up to
+  20 posters), Watchlist (one row of the 20 latest and the total count), Recent activity (12
+  rows, Show more adds 12; watchlist additions are left out because they have their own row)
+  and People (up to 50, most recently seen first). Posters are sized from the column so 3.4 fit
+  across a phone and the fourth always shows a part. Every score's tooltip names whose score it
+  is. One column on phones; from 1024 px the person and Recent activity sit on the left (340 px),
+  the poster rows and People on the right.
 
 ## Do's and Don'ts
 
@@ -479,7 +489,8 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
 - **Do** use the tokens. New tokens go in `el/tokens.css` (light and dark) and in this file.
 - **Do** build new UI from `el/components.css` (`el-window`, `el-title-bar`, `el-field`, `el-input`,
   `el-btn`, `el-btn-primary`, `el-checkbox`, `el-alert`, `el-status-bar`, `el-combo` + `el-listbox`,
-  `el-result`, `el-chip`, `el-search`, `el-card`, `el-progress`, `el-tabs`, `el-dlg`, `el-wl`). A new
+  `el-result`, `el-chip`, `el-search`, `el-card`, `el-progress`, `el-tabs`, `el-dlg`, `el-wl`,
+  `el-pf`). A new
   shared component goes there, with the `el-` prefix, so
   it cannot collide with 98.css, Bootstrap or old page CSS. While inner pages still load 98.css, add
   the component's `button`/`input` overrides to the "98.css guard" block in the same file.
@@ -523,9 +534,10 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
 | area | follows this file |
 |---|---|
 | Sign-in page | yes: built from `el/tokens.css`, `el/fonts.css`, `el/components.css` |
-| Inner pages | same three files. Palette, font, window frame, title bar, buttons: yes, via `theme.css` (maps old classes and token names onto them). Markup on `el-*` classes, type scale, CSS delivery, touch sizes: not yet, one component at a time. 34 templates besides `base.html` still carry a `<style>` block (3 of them components) |
+| Inner pages | same three files. Palette, font, window frame, title bar, buttons: yes, via `theme.css` (maps old classes and token names onto them). Markup on `el-*` classes, type scale, CSS delivery, touch sizes: not yet, one component at a time. 33 templates besides `base.html` still carry a `<style>` block (3 of them components) |
 | Discover | yes for CSS delivery: no `<style>` block and one inline style (a computed column count). Its sections, search, add dialog and pick dialogs are `el-*` components; its windows still use 98.css's `.window` markup, coloured by the `el-page-discover` block |
 | Watchlist | yes: `el-wl-*` component, tabs and segment buttons from the shared set, no `<style>` block, no inline style |
+| Profile | yes: `el-pf-*` component, tabs and chips from the shared set, no `<style>` block, no inline style |
 | Explorer | no dark mode |
 
 Measured findings and their status are kept with the agent tooling, in the
