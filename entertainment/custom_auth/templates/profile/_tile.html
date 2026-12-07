@@ -1,0 +1,4 @@
+<li class="el-pf-tile-item"><a class="el-pf-tile" href="{{ i.url }}">
+  <span class="el-pf-tile-pic">{% if i.pic %}<img src="{{ i.pic }}" alt="" loading="lazy" decoding="async">{% else %}<span class="el-pf-tile-none" aria-hidden="true">{{ i.title|first|upper }}</span>{% endif %}{% if i.score %}<span class="el-chip el-chip-score is-{{ i.tone }}" title="{{ p.name }}'s rating, out of 10">{{ i.score }}</span>{% endif %}</span>
+  <span class="el-pf-tile-title">{{ i.title }}</span>
+</a></li>

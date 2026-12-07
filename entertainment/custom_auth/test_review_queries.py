@@ -71,7 +71,7 @@ class ProfileFavoriteShowsTests(TestCase):
 
         response = self.client.get(reverse('profile_page'))
 
-        shows = response.context['favorite_shows']
-        self.assertEqual([s.title for s in shows], ['Show 2', 'Show 1', 'Show 3'])
-        self.assertEqual([s.user_rating for s in shows], [10.0, 8.0, 6.0])
-        self.assertEqual([s.review_count for s in shows], [1, 2, 3])
+        top = {t['kind']: t for t in response.context['p']['top']}
+        self.assertEqual([s['title'] for s in top['tv']['items']], ['Show 2', 'Show 1', 'Show 3'])
+        self.assertEqual([s['score'] for s in top['tv']['items']], ['10', '8', '6'])
+        self.assertEqual(top['tv']['titles'], 3)

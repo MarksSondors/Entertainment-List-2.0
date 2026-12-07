@@ -95,6 +95,6 @@ class ProfilePageImageTests(TestCase):
         html = self.client.get(reverse('profile_page')).content.decode()
         self.assertNotRegex(html, r'src="#"')
         self.assertNotIn('via.placeholder.com', html)
-        avatar = re.search(r'<img src="([^"]+)" alt="Profile Picture" class="profile-picture"', html)
+        avatar = re.search(r'class="el-pf-avatar"[^>]*><img src="([^"]+)"', html)
         self.assertIsNotNone(avatar)
         self.assertIn('/profile_pictures/thumbs/', avatar.group(1))

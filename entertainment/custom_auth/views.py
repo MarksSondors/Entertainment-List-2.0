@@ -49,25 +49,6 @@ from custom_auth.services.image_sizes import tmdb_size
 logger = logging.getLogger(__name__)
 
 
-def get_low_res_poster_url(poster_url):
-    """
-    Convert TMDB poster URL to lower resolution.
-    Replaces w500 or original with w185 for better performance.
-    """
-    if not poster_url:
-        return poster_url
-    
-    # TMDB image URLs typically look like: https://image.tmdb.org/t/p/w500/poster.jpg
-    # We want to replace w500 or original with w185
-    if 'image.tmdb.org' in poster_url:
-        # Replace common high-res sizes with w185
-        poster_url = poster_url.replace('/w500/', '/w185/')
-        poster_url = poster_url.replace('/original/', '/w185/')
-        poster_url = poster_url.replace('/w780/', '/w185/')
-    
-    return poster_url
-
-
 # new and polished code
 @login_required
 def discover_page(request):
@@ -812,231 +793,13 @@ def genre_detail(request, genre_id):
 
 @login_required
 def profile_page(request, username=None):
+    """A person's profile: who they are, what they rated, their activity, the other people here.
+
+    Data: custom_auth/services/profile_page.py.
     """
-    View for displaying a user's profile page.
-    If username is provided, show that user's profile.
-    Otherwise, show the logged-in user's profile.
-    """
-    if username:
-        user = get_object_or_404(
-            CustomUser.objects.only('id', 'username', 'profile_picture', 'last_active', 'bio'),
-            username=username
-        )
-    else:
-        user = request.user
-    
-    # Get all users for the sidebar (only fetch needed fields)
-    all_users = CustomUser.objects.only('id', 'username', 'profile_picture').order_by('username')[:50]
-    
-    # Cache ContentType lookups to avoid repeated queries
-    movie_content_type = ContentType.objects.get_for_model(Movie)
-    tv_show_content_type = ContentType.objects.get_for_model(TVShow)
-    game_content_type = ContentType.objects.get_for_model(Game)
-    book_content_type = ContentType.objects.get_for_model(Book)
-    
-    # Get user's favorite movies - fetch only top 20 reviews
-    movie_reviews = Review.objects.filter(
-        user=user,
-        content_type=movie_content_type
-    ).only('object_id', 'rating').order_by('-rating')[:20]
-    
-    # Create a list of movies with their review scores
-    favorite_movies = []
-    movie_ids = [review.object_id for review in movie_reviews]
-    # Fetch only necessary fields for movies
-    movies_dict = {movie.id: movie for movie in Movie.objects.filter(
-        id__in=movie_ids
-    ).only('id', 'title', 'poster', 'tmdb_id', 'release_date')}
-    
-    for review in movie_reviews:
-        movie = movies_dict.get(review.object_id)
-        if movie:
-            movie.user_rating = review.rating
-            movie.poster = get_low_res_poster_url(movie.poster)
-            favorite_movies.append(movie)
-
-    # Get user's favorite books - fetch only top 20 reviews
-    book_reviews = Review.objects.filter(
-        user=user,
-        content_type=book_content_type
-    ).only('object_id', 'rating').order_by('-rating')[:20]
-
-    favorite_books = []
-    book_ids = [review.object_id for review in book_reviews]
-    books_dict = {book.id: book for book in Book.objects.filter(
-        id__in=book_ids
-    ).only('id', 'title', 'image_url')}
-
-    for review in book_reviews:
-        book = books_dict.get(review.object_id)
-        if book:
-            book.user_rating = review.rating
-            favorite_books.append(book)
-            
-    # Get user's favorite games - fetch only top 20 reviews
-    game_reviews = Review.objects.filter(
-        user=user,
-        content_type=game_content_type
-    ).only('object_id', 'rating').order_by('-rating')[:20]
-    
-    # Create a list of games with their review scores
-    favorite_games = []
-    game_ids = [review.object_id for review in game_reviews]
-    # Fetch only necessary fields for games
-    games_dict = {game.id: game for game in Game.objects.filter(
-        id__in=game_ids
-    ).only('id', 'title', 'poster', 'rawg_id', 'release_date')}
-    
-    for review in game_reviews:
-        game = games_dict.get(review.object_id)
-        if game:
-            game.user_rating = review.rating
-            game.poster = get_low_res_poster_url(game.poster)
-            favorite_games.append(game)
-    
-    # Get user's favorite TV shows: a user can review a show, its seasons and its
-    # episode groups, so average per show in SQL and keep only the top 20.
-    tv_show_stats = list(
-        Review.objects.filter(
-            user=user,
-            content_type=tv_show_content_type,
-            object_id__in=TVShow.objects.values('id'),
-        )
-        .values('object_id')
-        .annotate(avg_rating=Avg('rating'), review_count=Count('id'))
-        .order_by('-avg_rating', '-review_count', 'object_id')[:20]
-    )
-    
-    tv_shows_dict = {tv.id: tv for tv in TVShow.objects.filter(
-        id__in=[row['object_id'] for row in tv_show_stats]
-    ).only('id', 'title', 'poster', 'tmdb_id', 'first_air_date')}
-    
-    favorite_shows = []
-    for row in tv_show_stats:
-        show = tv_shows_dict.get(row['object_id'])
-        if not show:
-            continue
-        show.user_rating = round(row['avg_rating'], 1)
-        show.review_count = row['review_count']
-        show.poster = get_low_res_poster_url(show.poster)  # Use lower resolution poster
-        favorite_shows.append(show)
-    
-    # Get user's watchlist with prefetched content_type
-    watchlist_items = list(user.get_watchlist().select_related('content_type')[:20])
-    
-    # Prepare watchlist items for template display
-    watchlist_for_template = []
-    if watchlist_items:
-        # Group watchlist items by content type for bulk fetching
-        items_by_ct = {}
-        for item in watchlist_items:
-            ct_id = item.content_type_id
-            if ct_id not in items_by_ct:
-                items_by_ct[ct_id] = []
-            items_by_ct[ct_id].append(item)
-        
-        # Bulk fetch media objects
-        media_cache = {}
-        for ct_id, items in items_by_ct.items():
-            if ct_id == movie_content_type.id:
-                movie_ids = [item.object_id for item in items]
-                movies = Movie.objects.filter(id__in=movie_ids).only(
-                    'id', 'title', 'poster', 'tmdb_id'
-                )
-                for movie in movies:
-                    media_cache[(ct_id, movie.id)] = movie
-            elif ct_id == tv_show_content_type.id:
-                tv_ids = [item.object_id for item in items]
-                tvshows = TVShow.objects.filter(id__in=tv_ids).only(
-                    'id', 'title', 'poster', 'tmdb_id'
-                )
-                for tv in tvshows:
-                    media_cache[(ct_id, tv.id)] = tv
-            elif ct_id == game_content_type.id:
-                game_ids = [item.object_id for item in items]
-                games = Game.objects.filter(id__in=game_ids).only(
-                    'id', 'title', 'poster', 'rawg_id'
-                )
-                for game in games:
-                    media_cache[(ct_id, game.id)] = game
-            elif ct_id == book_content_type.id:
-                book_ids = [item.object_id for item in items]
-                books = Book.objects.filter(id__in=book_ids).only(
-                    'id', 'title', 'image_url'
-                )
-                for book in books:
-                    media_cache[(ct_id, book.id)] = book
-        
-        # Add reviews data to items (optimized version)
-        add_review_data_to_items(watchlist_items, user)
-        
-        # Process items for template using cached media objects
-        for item in watchlist_items:
-            media = media_cache.get((item.content_type_id, item.object_id))
-            if media:
-                item_data = {
-                    'id': item.id,
-                    'title': media.title,
-                    'media_type': item.content_type.model,
-                    'avg_rating': getattr(item, 'avg_rating', None),
-                    'rating_count': getattr(item, 'rating_count', None),
-                    'object_id': media.id
-                }
-                
-                if item.content_type_id == movie_content_type.id:
-                    item_data['poster_url'] = get_low_res_poster_url(media.poster)
-                    item_data['tmdb_id'] = media.tmdb_id
-                elif item.content_type_id == tv_show_content_type.id:
-                    item_data['poster_url'] = get_low_res_poster_url(media.poster)
-                    item_data['tmdb_id'] = media.tmdb_id
-                elif item.content_type_id == game_content_type.id:
-                    item_data['poster_url'] = get_low_res_poster_url(media.poster)
-                    item_data['rawg_id'] = media.rawg_id
-                    item_data['game_id'] = media.id
-                elif item.content_type_id == book_content_type.id:
-                    item_data['poster_url'] = media.image_url
-                    item_data['book_id'] = media.id
-                    
-                watchlist_for_template.append(item_data)
-    
-    # Quick profile stats
-    all_reviews_qs = Review.objects.filter(user=user)
-    total_reviews = all_reviews_qs.count()
-    avg_rating_val = all_reviews_qs.aggregate(avg=Avg('rating'))['avg']
-    avg_rating = round(float(avg_rating_val), 1) if avg_rating_val else None
-
-    # Top media type by review count
-    top_media_row = (
-        all_reviews_qs
-        .values('content_type')
-        .annotate(cnt=Count('id'))
-        .order_by('-cnt')
-        .first()
-    )
-    top_media = None
-    if top_media_row:
-        ct = ContentType.objects.get(pk=top_media_row['content_type'])
-        top_media = {'movie': 'Movies', 'tvshow': 'TV Shows', 'game': 'Games', 'book': 'Books'}.get(ct.model, ct.model.title())
-
-    profile_stats = {
-        'total': total_reviews,
-        'avg': avg_rating,
-        'top_media': top_media,
-    }
-
-    context = {
-        'user': user,
-        'favorite_movies': favorite_movies,
-        'favorite_shows': favorite_shows,
-        'favorite_games': favorite_games,
-        'favorite_books': favorite_books,
-        'watchlist_items': watchlist_for_template,
-        'all_users': all_users,
-        'current_user': request.user,
-        'profile_stats': profile_stats,
-    }
-    
-    return render(request, 'profile_page.html', context)
+    from custom_auth.services.profile_page import build_profile
+    user = get_object_or_404(CustomUser, username=username) if username else request.user
+    return render(request, 'profile_page.html', {'p': build_profile(user, request.user)})
 
 @login_required
 def watchlist_page(request):
@@ -2593,6 +2356,9 @@ def user_recent_activity(request, username):
     try:
         content_types = _get_content_types()
         activities_data = _fetch_user_activities(fetch_limit, content_types, target_user)
+        if request.GET.get('without') == 'watchlist':
+            # the profile page shows the watchlist on its own shelf
+            activities_data['watchlist_items'] = []
         grouped_activities = _process_and_group_activities(activities_data, content_types)
 
         total_count = len(grouped_activities)

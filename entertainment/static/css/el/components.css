@@ -2704,6 +2704,242 @@ button:is(.el-btn, .el-combo, .el-link-button, .el-search-jump, .el-tab, .ca-sho
   }
 }
 
+/* ---------- Profile (custom_auth/templates/profile_page.html) ----------
+   One window. Phones: a single column (who, facts, latest episode, Top rated, Watchlist, Recent activity,
+   People). 1024px and up: who + Recent activity on the left, the shelves + People on the right. */
+
+.el-pf-page { max-width: 760px; margin: 0 auto; padding: 12px 10px 0; }
+.el-pf-body { container-type: inline-size; }   /* shelf posters are sized from the column (cqi) */
+.el-pf { width: 100%; background-color: var(--el-face); color: var(--el-text); }
+.el-pf h1.title-bar-text { margin: 0; line-height: inherit; }
+.el-pf .window-body.el-pf-body { margin: 0; padding: 8px; }
+.el-pf p { margin: 0; }
+.el-pf-n { font-weight: 400; }
+.el-pf-none { margin: 0; padding: 14px 10px; font-size: 13px; text-align: center; color: var(--el-well-text); background: var(--el-well); box-shadow: inset 1px 1px 0 var(--el-shadow), inset -1px -1px 0 var(--el-highlight); }
+
+/* who: picture, name, status */
+.el-pf-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.el-pf .el-pf-avatar {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px;
+  overflow: hidden;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--el-muted);
+  background: var(--el-well);
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 1px 1px 0 var(--el-shadow), inset -1px -1px 0 var(--el-highlight),
+              inset 2px 2px 0 var(--el-edge), inset -2px -2px 0 var(--el-face-light);
+  cursor: zoom-in;
+}
+.el-pf .el-pf-avatar[disabled] { cursor: default; }
+.el-pf-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.el-pf-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.el-pf-name { font-size: 18px; font-weight: 700; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.el-pf-status,
+.el-pf-since { font-size: 12px; line-height: 16px; color: var(--el-muted); }
+.el-pf-status { display: flex; align-items: center; gap: 6px; }
+.el-pf-dot {
+  flex: 0 0 auto;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--el-face);
+  box-shadow: inset 1px 1px 0 var(--el-shadow), inset -1px -1px 0 var(--el-highlight);
+}
+.el-pf-dot.is-online { background: var(--el-success-fill); box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.35); }
+.el-pf .el-pf-bio { margin-top: 8px; font-size: 13px; line-height: 18px; white-space: pre-line; overflow-wrap: anywhere; }
+
+.el-pf-actions { display: flex; gap: 8px; margin-top: 10px; }
+.el-pf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  text-decoration: none;
+}
+.el-pf-actions .el-pf-btn { flex: 1 1 0; }
+.el-pf-btn img { width: 16px; height: 16px; image-rendering: pixelated; }
+
+/* facts: a status bar, number first in every field */
+.el-pf .el-pf-facts { margin: 10px 0 0; }
+.el-pf-facts .status-bar-field { flex: 1 1 auto; min-width: 0; padding: 4px 6px; font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* section headings */
+.el-pf-h { display: flex; align-items: baseline; gap: 6px; margin: 16px 0 6px; font-size: 14px; font-weight: 700; line-height: 18px; }
+.el-pf-h .el-pf-n { color: var(--el-muted); }
+.el-pf-h-link { display: inline-flex; align-items: center; min-height: 32px; margin: -7px 0 -7px auto; padding: 0 2px 0 12px; font-size: 13px; font-weight: 400; color: var(--el-link); }
+
+/* wells: lists and shelves */
+.el-pf-well,
+.el-pf-list {
+  color: var(--el-well-text);
+  background-color: var(--el-well);
+  border: 1px solid var(--el-shadow);
+  border-right-color: var(--el-highlight);
+  border-bottom-color: var(--el-highlight);
+  box-shadow: inset 1px 1px 0 0 var(--el-edge);
+}
+.el-pf-panel { padding: 6px; }
+.el-pf-panel[hidden] { display: none; }
+
+/* shelf: one side-scrolling row of posters */
+.el-pf-shelf {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 8px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 8px;
+  scrollbar-width: thin;
+}
+.el-pf-panel > .el-pf-shelf { color: var(--el-well-text); background: var(--el-well); box-shadow: inset 1px 1px 0 var(--el-shadow), inset -1px -1px 0 var(--el-highlight); }
+.el-pf-tile-item {
+  /* 3.4 posters across a phone column, so the fourth always shows a part: the row's only scroll cue on a
+     phone. Sized from the column, not the row, so both shelves get the same poster size. */
+  flex: 0 0 84px;
+  flex: 0 0 clamp(64px, calc((100cqi - 52px) / 3.4), 104px);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.el-pf-tile { display: block; color: var(--el-well-text); text-decoration: none; }
+.el-pf-tile-pic { position: relative; display: block; aspect-ratio: 2 / 3; background: var(--el-face-light); border: 1px solid var(--el-shadow); }
+.el-pf-tile-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.el-pf-tile-none { display: grid; place-items: center; height: 100%; font-size: 20px; font-weight: 700; color: var(--el-muted); }
+.el-pf-tile-pic .el-chip { position: absolute; right: 2px; bottom: 2px; }
+.el-pf-tile-title {
+  display: -webkit-box;
+  min-height: 30px;   /* two lines, so every caption takes the same room */
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 15px;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.el-pf-tile:hover .el-pf-tile-title,
+.el-pf-tile:focus-visible .el-pf-tile-title { color: #ffffff; background: var(--el-selection); }
+.el-pf-tile:focus-visible { outline: 1px dotted var(--el-well-text); outline-offset: 1px; }
+
+/* list rows: activity, people, latest episode */
+.el-pf-list { margin: 0; padding: 0; list-style: none; }
+.el-pf-item { border-bottom: 1px solid var(--el-face-light); }
+.el-pf-item:last-child { border-bottom: 0; }
+.el-pf-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.el-pf-row.has-quote { align-items: flex-start; }
+a.el-pf-row:hover,
+a.el-pf-row:focus-visible,
+.el-pf-row.is-this { color: #ffffff; background-color: var(--el-selection); outline: none; }
+:is(a.el-pf-row:hover, a.el-pf-row:focus-visible, .el-pf-row.is-this) :is(.el-pf-meta, .el-pf-quote, .el-pf-kicker) { color: #ffffff; }
+.el-pf-thumb {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 48px;
+  object-fit: cover;
+  background: var(--el-face-light);
+  border: 1px solid var(--el-shadow);
+}
+.el-pf-thumb.is-empty { display: grid; place-items: center; font-size: 14px; font-weight: 700; color: var(--el-muted); }
+.el-pf-text { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; min-width: 0; }
+.el-pf-title,
+.el-pf-meta,
+.el-pf-kicker { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.el-pf-title { font-size: 13px; font-weight: 700; line-height: 16px; }
+.el-pf-meta,
+.el-pf-kicker { font-size: 12px; line-height: 16px; color: var(--el-muted); }
+.el-pf-row > .el-chip { flex: 0 0 auto; align-self: center; }
+.el-pf-quote {
+  display: -webkit-box;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--el-well-text);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.el-pf-face {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font-weight: 700;
+  color: var(--el-muted);
+  background: var(--el-face-light);
+  border: 1px solid var(--el-shadow);
+}
+.el-pf-face img { width: 100%; height: 100%; object-fit: cover; }
+.el-pf-face .el-pf-dot { position: absolute; right: -3px; bottom: -3px; width: 10px; height: 10px; outline: 1px solid var(--el-well); }
+.el-pf .el-pf-more { display: block; width: 100%; min-height: 32px; margin-top: 6px; }
+.el-pf .el-pf-more[hidden] { display: none; }
+.el-pf .el-pf-more[aria-busy='true'] { cursor: progress; }
+
+/* latest episode: a sunken card under the facts */
+.el-pf-latest { margin-top: 10px; color: var(--el-well-text); background: var(--el-well); box-shadow: inset 1px 1px 0 var(--el-shadow), inset -1px -1px 0 var(--el-highlight); }
+
+/* the picture, full size */
+.el-pf-zoom { max-width: min(92vw, 520px); padding: 0; border: 0; background: transparent; }
+.el-pf-zoom::backdrop { background: rgba(0, 0, 0, 0.7); }
+.el-pf-zoom .el-pf-zoom-close { display: block; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; cursor: zoom-out; }
+.el-pf-zoom img { display: block; width: 100%; height: auto; }
+
+@media (pointer: coarse) {
+  .el-pf .el-pf-btn,
+  .el-pf .el-pf-more { min-height: 44px; }
+  .el-pf-row { min-height: 56px; }
+}
+
+@media (min-width: 768px) {
+  .el-pf-page { padding: 20px 20px 0; }
+}
+
+@media (min-width: 1024px) {
+  .el-pf-page { max-width: 1120px; padding-bottom: 12px; }
+  /* two columns of about equal length: the long activity list sits under the short intro,
+     People under the two shelves */
+  .el-pf .window-body.el-pf-body {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "intro shelves" "activity shelves" "activity people";
+    column-gap: 20px;
+    align-items: start;
+    padding: 12px;
+  }
+  .el-pf-intro { grid-area: intro; }
+  .el-pf-shelves { grid-area: shelves; }
+  .el-pf-activity { grid-area: activity; }
+  .el-pf-people { grid-area: people; }
+  .el-pf-shelves > .el-pf-h:first-child { margin-top: 0; }
+  .el-pf-shelves .el-pf-tile-item { flex-basis: 104px; }
+}
+
 /* ---------- Discover's windows (keep this block last) ----------
    Discover's windows and dialogs: palette face and text (98.css sets #222), 12px body
    padding, links in the text colour, and the sign-in page's status bar (.el-status-bar;
