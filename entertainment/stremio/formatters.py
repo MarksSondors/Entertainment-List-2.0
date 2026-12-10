@@ -8,6 +8,7 @@ _YOUTUBE_ID_RE = re.compile(r'(?:youtube\.com/(?:embed/|watch\?v=|shorts/)|youtu
 FINISHED_TVSHOW_STATUSES = {'Ended', 'Canceled'}
 META_CAST_LIMIT = 10
 META_DIRECTOR_LIMIT = 5
+CATALOG_BACKGROUND_SIZE = 'w1280'
 
 
 def get_poster_url(media, size: str = 'w780') -> str | None:
@@ -33,6 +34,19 @@ def resize_tmdb_image(url: str | None, size: str) -> str | None:
     if not url:
         return None
     return _TMDB_IMAGE_SIZE_RE.sub(rf'\g<1>{size}\g<2>', str(url))
+
+
+def get_background_url(media, size: str = 'original') -> str | None:
+    """Backdrop URL at `size`, from a stored TMDB URL (`backdrop`) or a raw TMDB path (`backdrop_path`)."""
+    backdrop = getattr(media, 'backdrop', None) or getattr(media, 'backdrop_path', None)
+    if not backdrop:
+        return None
+    backdrop = str(backdrop)
+    if backdrop.startswith('/'):
+        return f"https://image.tmdb.org/t/p/{size}{backdrop}"
+    if backdrop.startswith('http'):
+        return resize_tmdb_image(backdrop, size)
+    return None
 
 
 def youtube_id(url: str | None) -> str | None:
@@ -118,13 +132,9 @@ def to_stremio_meta(media, media_type: str, review=None, *, community=None, show
     if getattr(media, 'runtime', None):
         meta['runtime'] = f"{media.runtime} min"
 
-    # Add background/fanart
-    backdrop = getattr(media, 'backdrop', None) or getattr(media, 'backdrop_path', None)
-    if backdrop:
-        if str(backdrop).startswith('/'):
-            meta['background'] = f"https://image.tmdb.org/t/p/original{backdrop}"
-        elif str(backdrop).startswith('http'):
-            meta['background'] = str(backdrop)
+    background = get_background_url(media)
+    if background:
+        meta['background'] = background
 
     cast = [mp.person.name for mp in media.cast[:META_CAST_LIMIT]] if hasattr(media, 'cast') else []
     if cast:
@@ -243,6 +253,11 @@ def to_stremio_catalog_item(media, media_type: str, poster_url: str | None = Non
         'name': getattr(media, 'name', None) or getattr(media, 'title', ''),
         'poster': poster_url or get_poster_url(media),
     }
+
+    # Smaller than the meta page's original-size backdrop: a catalog page carries up to 100 of these
+    background = get_background_url(media, CATALOG_BACKGROUND_SIZE)
+    if background:
+        item['background'] = background
 
     # Add optional fields for richer catalog display
     if imdb_rating:

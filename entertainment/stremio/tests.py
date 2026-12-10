@@ -329,6 +329,28 @@ class StremioEndpointTests(TestCase):
         meta = self.client.get(self.url('meta/series/tt0000076.json')).json()['meta']
         self.assertEqual((meta['year'], meta['released']), ('2021–', '2021-03-01T00:00:00.000Z'))
 
+    def test_catalog_rows_carry_a_downsized_backdrop(self):
+        backdrop = 'https://image.tmdb.org/t/p/original/back.jpg'
+        movie = self.make_movie(1, 'tt0000078', backdrop=backdrop)
+        bare = self.make_movie(2, 'tt0000079', title='Bare')
+        movie_ct = ContentType.objects.get_for_model(Movie)
+        Watchlist.objects.create(user=self.user, content_type=movie_ct, object_id=movie.id)
+        Watchlist.objects.create(user=self.user, content_type=movie_ct, object_id=bare.id)
+        items = {i['id']: i for i in self.client.get(self.url('catalog/movie/watchlist-movies.json')).json()['metas']}
+        self.assertEqual(items['tt0000078']['background'], 'https://image.tmdb.org/t/p/w1280/back.jpg')
+        self.assertNotIn('background', items['tt0000079'])
+        # The meta page keeps the full-size image
+        meta = self.client.get(self.url('meta/movie/tt0000078.json')).json()['meta']
+        self.assertEqual(meta['background'], backdrop)
+
+    def test_external_discover_rows_carry_tmdb_backdrop(self):
+        from types import SimpleNamespace
+        from .formatters import to_stremio_catalog_item
+        media = SimpleNamespace(imdb_id='tt0000080', title='Far', backdrop_path='/far.jpg')
+        item = to_stremio_catalog_item(media, 'movie', poster_url='https://image.tmdb.org/t/p/w500/p.jpg')
+        assert item is not None
+        self.assertEqual(item['background'], 'https://image.tmdb.org/t/p/w1280/far.jpg')
+
     def test_no_imdb_link_without_rating(self):
         self.make_movie(1, 'tt0000077')
         meta = self.client.get(self.url('meta/movie/tt0000077.json')).json()['meta']

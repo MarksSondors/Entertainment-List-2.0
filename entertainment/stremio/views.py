@@ -730,6 +730,7 @@ def _build_discover_external(user, *, recommender=None) -> list[dict]:
             imdb_id=details['imdb_id'],
             title=details.get('title', ''),
             overview=details.get('overview', ''),
+            backdrop_path=details.get('backdrop_path'),
             release_date=_parse_tmdb_date(details.get('release_date')),
             genres=[g['name'] for g in details.get('genres') or [] if g.get('name')],
         )
