@@ -197,9 +197,16 @@ class Episode(models.Model):
     still = models.URLField(blank=True, null=True)
     
     runtime = models.IntegerField(blank=True, null=True)
-    rating = models.FloatField(blank=True, null=True)
+    rating = models.FloatField(blank=True, null=True)  # TMDB's vote_average, not IMDb's
     tmdb_id = models.IntegerField(blank=True, null=True)
     tvdb_id = models.IntegerField(blank=True, null=True)
+
+    # IMDb's episode id and public rating, refreshed daily from IMDb's datasets
+    # (custom_auth/services/imdb_ratings.py, matched in tvshows/services/imdb_episodes.py)
+    imdb_id = models.CharField(max_length=20, blank=True, null=True)
+    imdb_rating = models.DecimalField(max_digits=3, decimal_places=1, blank=True, null=True)
+    imdb_votes = models.PositiveIntegerField(blank=True, null=True)
+    imdb_rating_updated = models.DateTimeField(blank=True, null=True)
     
     class Meta:
         unique_together = ['season', 'episode_number']

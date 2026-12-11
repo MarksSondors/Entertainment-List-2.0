@@ -453,7 +453,8 @@ def subgroup_episodes(request, subgroup_id):
             'episode_number': episode.episode_number,
             'still': tmdb_size(episode.still, 'still'),
             'overview': episode.overview,
-            'rating': episode.rating,
+            'rating': episode.rating,  # TMDB vote_average
+            'imdb_rating': episode.imdb_rating,
             'runtime': episode.runtime,
             'air_date': episode.air_date,
             'air_time': episode.air_time,

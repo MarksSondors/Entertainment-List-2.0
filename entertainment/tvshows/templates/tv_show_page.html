@@ -1,6 +1,6 @@
 {% extends "components/base.html" %}
 {% load static %}
-{% load tvshow_extras %}
+{% load tvshow_extras rating_extras %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/components/site-rating.css' %}">{% endblock %}
 {% block content %}
 <style>
@@ -828,7 +828,8 @@
             <div class="status-bar-field">TMDB: {{ tv_show.rating|floatformat:1 }}{% if tv_show.imdb_rating is not None %} • IMDb: {{ tv_show.imdb_rating }}{% endif %} • {{ tv_show.status }} • {{ tv_show.first_air_date|date:"Y" }}</div>
             <div class="status-bar-field">Last updated: {{ tv_show.date_updated|date:"M d, Y" }}</div>
         </div>
-    </div>    <!-- Episodes & Groups Window -->
+    </div>
+    <!-- Episodes & Groups Window -->
     <div class="window">
         <div class="title-bar">
             <div class="title-bar-text">Episodes & Groups</div>
@@ -912,7 +913,11 @@
                                 <div class="episode-info" style="flex: 1; margin: 0 15px 0 0;">
                                     <strong style="display: block; margin-bottom: 5px;">{{ episode.episode_number }}. {{ episode.title }}</strong>
                                     <div style="display: flex; align-items: center; margin: 5px 0; flex-wrap: wrap; gap: 15px; font-size: 12px; color: var(--text-muted);">
-                                        <span><img src="{% static 'images/win98/star-in-win-98 style.png' %}" alt="Rating" style="width: 16px; height: 16px; vertical-align: middle;"> {{ episode.rating|default:"N/A" }}</span>
+                                        {% if episode.imdb_rating is not None %}
+                                        <span title="{{ episode.imdb_votes|thousands }} votes on IMDb"><img src="{% static 'images/win98/star-in-win-98 style.png' %}" alt="" style="width: 16px; height: 16px; vertical-align: middle;"> IMDb {{ episode.imdb_rating }}</span>
+                                        {% elif episode.rating %}
+                                        <span><img src="{% static 'images/win98/star-in-win-98 style.png' %}" alt="" style="width: 16px; height: 16px; vertical-align: middle;"> TMDB {{ episode.rating|floatformat:1 }}</span>
+                                        {% endif %}
                                         <span><img src="{% static 'images/win98/clock.png' %}" alt="Runtime" style="width: 16px; height: 16px; vertical-align: middle;"> {{ episode.runtime|default:"?" }} min</span>
                                         <span><img src="{% static 'images/win98/calendar.png' %}" alt="Date" style="width: 16px; height: 16px; vertical-align: middle;"> 
                                             {% if episode.air_time %}
@@ -1429,7 +1434,9 @@
                             <div class="episode-info" style="flex: 1; margin: 0 15px 0 0;">
                                 <strong style="display: block; margin-bottom: 5px; color: var(--text-color);">S${episode.season_number}E${episode.episode_number} - ${episode.title}</strong>
                                 <div style="display: flex; align-items: center; margin: 5px 0; flex-wrap: wrap; gap: 15px; font-size: 12px; color: var(--text-muted);">
-                                    <span><img src="{% static 'images/win98/star-in-win-98 style.png' %}" alt="Rating" style="width: 16px; height: 16px; vertical-align: middle;"> ${episode.rating || 'N/A'}</span>
+                                    ${episode.imdb_rating != null
+                                        ? `<span><img src="{% static 'images/win98/star-in-win-98 style.png' %}" alt="" style="width: 16px; height: 16px; vertical-align: middle;"> IMDb ${episode.imdb_rating}</span>`
+                                        : (episode.rating ? `<span><img src="{% static 'images/win98/star-in-win-98 style.png' %}" alt="" style="width: 16px; height: 16px; vertical-align: middle;"> TMDB ${Number(episode.rating).toFixed(1)}</span>` : '')}
                                     <span><img src="{% static 'images/win98/clock.png' %}" alt="Runtime" style="width: 16px; height: 16px; vertical-align: middle;"> ${episode.runtime || '?'} min</span>
                                     <span><img src="{% static 'images/win98/calendar.png' %}" alt="Date" style="width: 16px; height: 16px; vertical-align: middle;"> ${
                                         episode.air_time 
