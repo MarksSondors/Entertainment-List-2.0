@@ -1,958 +1,167 @@
 {% extends 'components/base.html' %}
 {% load static %}
-
-{% block title %}User Settings | Entertainment List{% endblock %}
+{% block title %}Settings | Entertainment List{% endblock %}
+{% block body_class %}el-page-settings{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="profile-layout">
-        <div class="main-content">
-            <div class="window">
-                <div class="title-bar">
-                    <div class="title-bar-text">MSN Messenger - {{ request.user.username }} Settings</div>
-                    <div class="title-bar-controls">
-                        <button aria-label="Minimize"></button>
-                        <button aria-label="Maximize"></button>
-                        <button aria-label="Close"></button>
-                    </div>                </div>
-                <div class="window-body">
-            <!-- Django Messages -->
-            {% if messages %}
-                {% for message in messages %}
-                <div class="sunken-panel" style="padding: 10px; margin-bottom: 15px; {% if 'success' in message.tags %}background-color: #d4edda; border-color: #c3e6cb;{% elif 'error' in message.tags %}background-color: #f8d7da; border-color: #f5c6cb;{% elif 'warning' in message.tags %}background-color: #fff3cd; border-color: #ffeaa7;{% endif %}">
-                    <strong {% if 'broadcast-success-message' in message.tags %}class="broadcast-success-message"{% endif %}>{{ message }}</strong>
-                </div>
-                {% endfor %}
-            {% endif %}
-            
-            <form method="post">
-                {% csrf_token %}
-                
-                <div class="field-row-stacked" style="margin-bottom: 15px;">
-                    <h4>Content Display Preferences</h4>
-                    <div class="sunken-panel" style="padding: 10px;">
-                        <div class="field-row" style="margin-bottom: 10px;">
-                            <input type="checkbox" id="show_keywords" name="show_keywords" {% if user_settings.show_keywords %}checked{% endif %}>
-                            <label for="show_keywords">Show keywords</label>                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Display keywords in media details
-                        </small>
-                        
-                        <div class="field-row" style="margin-bottom: 10px;">
-                            <input type="checkbox" id="show_review_text" name="show_review_text" {% if user_settings.show_review_text %}checked{% endif %}>
-                            <label for="show_review_text">Show review text</label>
-                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Display full review text on media pages
-                        </small>
-                        
-                        <div class="field-row" style="margin-bottom: 10px;">
-                            <input type="checkbox" id="show_plot" name="show_plot" {% if user_settings.show_plot %}checked{% endif %}>
-                            <label for="show_plot">Show plot descriptions</label>
-                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Display plot details on media pages
-                        </small>
-                    </div>
-                </div>
+{# Styles: .el-set-* in static/css/el/components.css. Script: static/js/el-settings.js. #}
+{# Controls sit on the window face, Win98 property-sheet style; wells are for lists (profile). #}
+<div class="el-set-page">
+  <section class="window el-set" aria-labelledby="setTitle">
+    <div class="title-bar"><h1 class="title-bar-text" id="setTitle">Settings</h1></div>
+    <div class="window-body el-set-body">
 
-                <div class="field-row-stacked" style="margin-bottom: 15px;" id="notifications">
-                    <h4>Push Notification Preferences 🔔</h4>
-                    <div class="sunken-panel" style="padding: 10px;">
-                        <div class="field-row" style="margin-bottom: 10px; justify-content: space-between; align-items: center;">
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <strong>Push Notification Status:</strong> 
-                                <span id="subscription-status" style="font-weight: bold;">Checking...</span>
-                            </div>
-                            <div style="display: flex; gap: 8px;">
-                                <button type="button" id="subscribe-btn" class="btn" disabled>Subscribe</button>
-                                <button type="button" id="unsubscribe-btn" class="btn" disabled style="display: none;">Unsubscribe</button>
-                                {% if request.user.is_staff %}
-                                <button type="button" id="test-notification-btn" class="btn" disabled style="display: none;">Send Test</button>
-                                {% endif %}
-                            </div>
-                        </div>
-                        <div id="permission-status" style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;"></div>
-                        <div id="notification-message" style="display: none; padding: 8px; margin-bottom: 10px; border-radius: 4px; font-size: 11px;"></div>
-                        <small style="display: block; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Enable push notifications to receive updates about your watchlist and recommendations. The preferences below control which types of notifications you'll receive.
-                        </small>
+      {% for message in messages %}
+      <div class="el-alert el-set-alert" role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">
+        {% if message.level >= 40 %}<img class="el-alert-icon" src="{% static 'images/win98/msg_error.png' %}" width="20" height="20" alt="">{% endif %}
+        <p class="el-alert-text{% if 'broadcast-success-message' in message.tags %} broadcast-success-message{% endif %}">{{ message }}</p>
+      </div>
+      {% endfor %}
 
-                        <hr style="margin: 15px 0; border: 0; border-top: 1px solid var(--border-dark);">
+      <form method="post" id="settings-form">
+        {% csrf_token %}
 
-                        <div class="field-row" style="margin-bottom: 10px;">
-                            <input type="checkbox" id="new_releases" name="new_releases" {% if notification_prefs.new_releases %}checked{% endif %}>
-                            <label for="new_releases">New Releases</label>
-                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Notify when tracked items get new releases
-                        </small>
-                        
-                        <div class="field-row" style="margin-bottom: 10px;">
-                            <input type="checkbox" id="watchlist_updates" name="watchlist_updates" {% if notification_prefs.watchlist_updates %}checked{% endif %}>
-                            <label for="watchlist_updates">Watchlist Updates</label>
-                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Updates about items in your watchlist
-                        </small>
-                        
-                        <div class="field-row" style="margin-bottom: 10px;">
-                            <input type="checkbox" id="recommendations" name="recommendations" {% if notification_prefs.recommendations %}checked{% endif %}>
-                            <label for="recommendations">Recommendations</label>
-                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Personalized recommendations based on your taste
-                        </small>
-                        
-                        <div class="field-row" style="margin-bottom: 10px;">
-                            <input type="checkbox" id="new_reviews" name="new_reviews" {% if notification_prefs.new_reviews %}checked{% endif %}>
-                            <label for="new_reviews">New Reviews</label>
-                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Get notified when users post reviews on movies, shows, books, or games
-                        </small>
-                        
-                        <div class="field-row" style="margin-bottom: 10px;">
-                            <input type="checkbox" id="movie_of_week" name="movie_of_week" {% if notification_prefs.movie_of_week %}checked{% endif %}>
-                            <label for="movie_of_week">Movie of the Week</label>
-                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Reminders about the current community movie pick
-                        </small>
-                        
-                        <div class="field-row" style="margin-bottom: 10px;">
-                            <input type="checkbox" id="system_notifications" name="system_notifications" {% if notification_prefs.system_notifications %}checked{% endif %}>
-                            <label for="system_notifications">System Notifications</label>
-                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Important system announcements and updates
-                        </small>
-
-                        <hr style="margin: 15px 0; border: 0; border-top: 1px solid var(--border-dark);">
-
-                        <div class="field-row" style="margin-bottom: 10px;">
-                            <input type="checkbox" id="quiet_hours_enabled" name="quiet_hours_enabled" {% if notification_prefs.quiet_hours_enabled %}checked{% endif %}>
-                            <label for="quiet_hours_enabled">Enable Quiet Hours</label>
-                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 10px; font-size: 12px; color: var(--text-muted);">
-                            Don't send notifications during specific hours
-                        </small>
-
-                        <div class="field-row" style="margin-left: 20px; margin-bottom: 10px; align-items: center; gap: 10px; flex-wrap: nowrap !important;">
-                            <div style="display: flex; align-items: center; gap: 5px;">
-                                <label for="quiet_hours_start">From:</label>
-                                <input type="time" id="quiet_hours_start" name="quiet_hours_start" value="{{ notification_prefs.quiet_hours_start|time:'H:i' }}" style="width: auto;">
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 5px;">
-                                <label for="quiet_hours_end">To:</label>
-                                <input type="time" id="quiet_hours_end" name="quiet_hours_end" value="{{ notification_prefs.quiet_hours_end|time:'H:i' }}" style="width: auto;">
-                            </div>
-                        </div>
-                        <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            Example: 22:00 to 08:00 for overnight quiet hours
-                        </small>
-                    </div>
-                </div>
-                
-                <div class="field-row" style="justify-content: flex-end;">
-                    <button type="submit" class="btn">Save Settings</button>
-                </div>
-            </form>
-            
-            <!-- API Key Section - Separate form to avoid conflicts -->
-            <div class="field-row-stacked" style="margin-bottom: 15px;">
-                <h4>API Access</h4>
-                <div class="sunken-panel" style="padding: 10px;">
-                    <div class="field-row" style="margin-bottom: 10px;">
-                        <label for="api_key">Your API Key:</label>
-                        <input type="text" id="api_key" value="{{ request.user.api_key }}" readonly style="width: 100%;">
-                    </div>
-                    <small style="display: block; margin-left: 20px; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                        Use this key to access the API. Keep it secure and don't share it with others.
-                    </small>
-                    <div class="field-row button-row">
-                        <button type="button" id="copy-api-key" class="btn">
-                            Copy to Clipboard
-                        </button>
-                        <form method="post" style="display: inline;">
-                            {% csrf_token %}
-                            <input type="hidden" name="regenerate_api_key" value="true">
-                            <button type="submit" class="btn">
-                                Generate New Key
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            {% if request.user.is_superuser or request.user.is_staff %}
-            <!-- ML Model Training (Admin Only) -->
-            <div class="field-row-stacked" style="margin-bottom: 15px;">
-                <h4>Machine Learning Model</h4>
-                <div class="sunken-panel" style="padding: 10px;">
-                    <p style="margin-bottom: 10px;">Manage the Movie Recommendation System (SVD Model).</p>
-                    
-                    <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
-                        <!-- Download Button -->
-                         <form action="{% url 'download_dataset' %}" method="post">
-                            {% csrf_token %}
-                            <div class="field-row" style="justify-content: flex-start;">
-                                <button type="submit" class="btn" onclick="return elConfirmSubmit(this, 'Download the MovieLens dataset (about 240 MB)? It runs in the background.', {title: 'Download Dataset', ok: 'Download'})">⬇️ Download MovieLens 32M</button>
-                            </div>
-                        </form>
-            
-                        <!-- Train Button -->
-                        <form action="{% url 'train_model' %}" method="post">
-                            {% csrf_token %}
-                            <div class="field-row" style="justify-content: flex-start; align-items: center; gap: 8px;">
-                                <button type="submit" class="btn">🔄 Train Recommender Model</button>
-                                <div style="display: flex; align-items: center; gap: 4px;">
-                                    <input type="checkbox" id="optimize_model" name="optimize">
-                                    <label for="optimize_model" title="Runs Grid Search to find best k. Takes longer.">Optimize</label>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                    <p style="margin-top: 5px; font-size: 11px; color: var(--text-muted);">
-                        Download the dataset first (240MB), then train the model to enable recommendations.
-                    </p>
-                </div>
-            </div>
-            {% endif %}
-
-            <!-- Import Section -->
-            <div class="field-row-stacked" style="margin-bottom: 15px;">
-                <h4>📥 Data Import</h4>
-                <div class="sunken-panel" style="padding: 10px;">
-                    <p style="margin: 0 0 10px 0; font-size: 11px;">
-                        Import your ratings and watchlist from IMDb. Please export your data from IMDb first.
-                    </p>
-                    <div class="field-row">
-                        <a href="{% url 'imdb_import_page' %}" class="btn" style="text-decoration: none;">
-                            Import from IMDb
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Stremio Addon Section -->
-            <div class="field-row-stacked" style="margin-bottom: 15px;">
-                <h4>📺 Stremio Integration</h4>
-                <div class="sunken-panel" style="padding: 10px;">
-                    <p style="margin: 0 0 10px 0; font-size: 11px;">
-                        Connect your Entertainment List to Stremio and see your watchlists, recommendations, and reviews directly in the Stremio app.
-                    </p>
-                    <div class="field-row">
-                        <a href="{% url 'stremio_addon_page' %}" class="btn" style="text-decoration: none;">
-                            🚀 Setup Stremio Addon
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- System Broadcast Section - Admin Only -->
-            {% if request.user.is_staff %}
-            <div class="field-row-stacked" style="margin-bottom: 15px;">
-                <h4>📢 System Broadcast (Admin Only)</h4>
-                <div class="sunken-panel" style="padding: 10px;">
-                    <form method="post" id="broadcast-form">
-                        {% csrf_token %}
-                        <input type="hidden" name="send_broadcast" value="true">
-                        
-                        <div class="field-row-stacked" style="margin-bottom: 10px;">
-                            <label for="broadcast_title">Notification Title:</label>
-                            <input type="text" id="broadcast_title" name="broadcast_title" maxlength="100" placeholder="e.g., System Update Available" style="width: 100%;" required>
-                        </div>
-                        
-                        <div class="field-row-stacked" style="margin-bottom: 10px;">
-                            <label for="broadcast_message">Message:</label>
-                            <textarea id="broadcast_message" name="broadcast_message" rows="4" placeholder="Enter your system announcement message..." style="width: 100%;" required></textarea>
-                        </div>
-                        
-                        <div class="field-row-stacked" style="margin-bottom: 10px;">
-                            <label for="broadcast_url">Link (optional):</label>
-                            <input type="text" id="broadcast_url" name="broadcast_url" placeholder="/path/to/page or https://..." style="width: 100%;">
-                        </div>
-                        
-                        <small style="display: block; margin-bottom: 15px; font-size: 12px; color: var(--text-muted);">
-                            This will send a push notification to all users who have system notifications enabled.
-                        </small>
-                        
-                        <div class="field-row button-row">
-                            <button type="submit" class="btn" id="broadcast-submit-btn">
-                                Send Broadcast to All Users
-                            </button>
-                        </div>
-                        
-                        <div id="broadcast-message-status" style="display: none; padding: 8px; margin-top: 10px; border-radius: 4px; font-size: 11px;"></div>
-                    </form>
-                </div>
-            </div>
-            {% endif %}
+        <h2 class="el-set-h">Media pages</h2>
+        <div class="el-set-group">
+          <label class="el-checkbox el-set-row">
+            <input type="checkbox" id="show_keywords" name="show_keywords"{% if user_settings.show_keywords %} checked{% endif %}>
+            <span class="el-set-text"><span class="el-set-name">Keywords</span><span class="el-set-hint">Show a title's keywords</span></span>
+          </label>
+          <label class="el-checkbox el-set-row">
+            <input type="checkbox" id="show_review_text" name="show_review_text"{% if user_settings.show_review_text %} checked{% endif %}>
+            <span class="el-set-text"><span class="el-set-name">Review text</span><span class="el-set-hint">Show the full text of reviews, not only the scores</span></span>
+          </label>
+          <label class="el-checkbox el-set-row">
+            <input type="checkbox" id="show_plot" name="show_plot"{% if user_settings.show_plot %} checked{% endif %}>
+            <span class="el-set-text"><span class="el-set-name">Plot</span><span class="el-set-hint">Show plot descriptions</span></span>
+          </label>
         </div>
-        <div class="status-bar">
-            <div class="status-bar-field">User: {{ request.user.username }}</div>
-            <div class="status-bar-field">Last updated: {% now "F j, Y" %}</div>
+
+        <h2 class="el-set-h" id="notifications">Notifications</h2>
+        <div class="el-set-group">
+          <div class="el-set-push">
+            <p class="el-set-push-line"><span class="el-set-name">This device</span> <span class="el-set-state" id="subscription-status" data-state="checking" role="status">Checking…</span></p>
+            <p class="el-set-hint" id="permission-status"></p>
+            <div class="el-set-actions">
+              <button type="button" id="subscribe-btn" class="el-btn el-set-btn" disabled>Turn on</button>
+              <button type="button" id="unsubscribe-btn" class="el-btn el-set-btn" disabled hidden>Turn off</button>
+              {% if request.user.is_staff %}<button type="button" id="test-notification-btn" class="el-btn el-set-btn" disabled hidden>Send test</button>{% endif %}
+            </div>
+          </div>
+          <p class="el-set-note">Send me:</p>
+          <label class="el-checkbox el-set-row">
+            <input type="checkbox" id="new_releases" name="new_releases"{% if notification_prefs.new_releases %} checked{% endif %}>
+            <span class="el-set-text"><span class="el-set-name">New releases</span><span class="el-set-hint">Something I track comes out</span></span>
+          </label>
+          <label class="el-checkbox el-set-row">
+            <input type="checkbox" id="watchlist_updates" name="watchlist_updates"{% if notification_prefs.watchlist_updates %} checked{% endif %}>
+            <span class="el-set-text"><span class="el-set-name">Watchlist updates</span><span class="el-set-hint">News about titles on my watchlist</span></span>
+          </label>
+          <label class="el-checkbox el-set-row">
+            <input type="checkbox" id="recommendations" name="recommendations"{% if notification_prefs.recommendations %} checked{% endif %}>
+            <span class="el-set-text"><span class="el-set-name">Recommendations</span><span class="el-set-hint">Picks based on my ratings</span></span>
+          </label>
+          <label class="el-checkbox el-set-row">
+            <input type="checkbox" id="new_reviews" name="new_reviews"{% if notification_prefs.new_reviews %} checked{% endif %}>
+            <span class="el-set-text"><span class="el-set-name">New reviews</span><span class="el-set-hint">Someone reviews a movie, show, book or game</span></span>
+          </label>
+          <label class="el-checkbox el-set-row">
+            <input type="checkbox" id="movie_of_week" name="movie_of_week"{% if notification_prefs.movie_of_week %} checked{% endif %}>
+            <span class="el-set-text"><span class="el-set-name">Movie of the Week</span><span class="el-set-hint">Reminders about the community pick</span></span>
+          </label>
+          <label class="el-checkbox el-set-row">
+            <input type="checkbox" id="system_notifications" name="system_notifications"{% if notification_prefs.system_notifications %} checked{% endif %}>
+            <span class="el-set-text"><span class="el-set-name">System</span><span class="el-set-hint">Announcements about the site</span></span>
+          </label>
+          <div class="el-set-quiet">
+            <label class="el-checkbox el-set-row">
+              <input type="checkbox" id="quiet_hours_enabled" name="quiet_hours_enabled" aria-describedby="quietHint"{% if notification_prefs.quiet_hours_enabled %} checked{% endif %}>
+              <span class="el-set-text"><span class="el-set-name">Quiet hours</span><span class="el-set-hint" id="quietHint">No notifications between these two times</span></span>
+            </label>
+            <div class="el-set-times">
+              <label class="el-set-time"><span>From</span><input class="el-input" type="time" id="quiet_hours_start" name="quiet_hours_start" value="{{ notification_prefs.quiet_hours_start|time:'H:i' }}"></label>
+              <label class="el-set-time"><span>To</span><input class="el-input" type="time" id="quiet_hours_end" name="quiet_hours_end" value="{{ notification_prefs.quiet_hours_end|time:'H:i' }}"></label>
+            </div>
+          </div>
         </div>
+
+        <button type="submit" class="el-btn el-btn-primary el-set-save">Save settings</button>
+      </form>
+
+      <h2 class="el-set-h">API key</h2>
+      <div class="el-set-group el-set-pad">
+        <label class="el-field-label" for="api_key">Your key</label>
+        <input class="el-input el-set-key" type="text" id="api_key" value="{{ request.user.api_key }}" readonly spellcheck="false" aria-describedby="apiHint">
+        <p class="el-set-hint" id="apiHint">For the API and the Stremio addon. Keep it to yourself.</p>
+        <div class="el-set-actions">
+          <button type="button" id="copy-api-key" class="el-btn el-set-btn">Copy</button>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="regenerate_api_key" value="true">
+            <button type="submit" class="el-btn el-set-btn" onclick="return elConfirmSubmit(this, 'Make a new API key? The current one stops working at once, including in Stremio, until you install the addon again.', {title: 'API key', ok: 'New key', danger: true})">New key…</button>
+          </form>
+        </div>
+      </div>
+
+      <h2 class="el-set-h">Connections</h2>
+      <div class="el-set-group el-set-pad">
+        <p class="el-set-hint">Bring in ratings and a watchlist from an IMDb export, or see your lists inside Stremio.</p>
+        <div class="el-set-actions">
+          <a class="el-btn el-set-btn" href="{% url 'imdb_import_page' %}"><img src="{% static 'images/win98/directory_open.png' %}" alt="">Import from IMDb</a>
+          <a class="el-btn el-set-btn" href="{% url 'stremio_addon_page' %}"><img src="{% static 'images/win98/network_television.png' %}" alt="">Stremio addon</a>
+        </div>
+      </div>
+
+      {% if request.user.is_staff %}
+      <h2 class="el-set-h">Recommender model <span class="el-set-tag">admin</span></h2>
+      <div class="el-set-group el-set-pad">
+        <p class="el-set-hint">Download the MovieLens 32M dataset first (about 240 MB), then train the SVD model the recommendations use.</p>
+        <div class="el-set-actions">
+          <form action="{% url 'download_dataset' %}" method="post">
+            {% csrf_token %}
+            <button type="submit" class="el-btn el-set-btn" onclick="return elConfirmSubmit(this, 'Download the MovieLens dataset (about 240 MB)? It runs in the background.', {title: 'Download Dataset', ok: 'Download'})">Download data</button>
+          </form>
+          <form action="{% url 'train_model' %}" method="post" id="train-form">
+            {% csrf_token %}
+            <button type="submit" class="el-btn el-set-btn">Train model</button>
+          </form>
+        </div>
+        <label class="el-checkbox el-set-row">
+          <input type="checkbox" id="optimize_model" name="optimize" form="train-form">
+          <span class="el-set-text"><span class="el-set-name">Optimize</span><span class="el-set-hint">Grid search for the best k when training. Takes longer.</span></span>
+        </label>
+      </div>
+
+      <h2 class="el-set-h">Broadcast <span class="el-set-tag">admin</span></h2>
+      <form method="post" id="broadcast-form" class="el-set-group el-set-pad">
+        {% csrf_token %}
+        <input type="hidden" name="send_broadcast" value="true">
+        <div class="el-field">
+          <label class="el-field-label" for="broadcast_title">Title</label>
+          <input class="el-input" type="text" id="broadcast_title" name="broadcast_title" maxlength="100" placeholder="e.g. System update" required>
+        </div>
+        <div class="el-field">
+          <label class="el-field-label" for="broadcast_message">Message</label>
+          <textarea class="el-input el-set-textarea" id="broadcast_message" name="broadcast_message" rows="4" required></textarea>
+        </div>
+        <div class="el-field">
+          <label class="el-field-label" for="broadcast_url">Link (optional)</label>
+          <input class="el-input" type="text" id="broadcast_url" name="broadcast_url" placeholder="/path/ or https://…">
+        </div>
+        <p class="el-set-hint">A push notification to everyone who has System notifications on.</p>
+        <div class="el-set-actions">
+          <button type="submit" class="el-btn el-set-btn" id="broadcast-submit-btn">Send to all users</button>
+        </div>
+      </form>
+      {% endif %}
     </div>
-        </div>
+    <div class="el-status-bar">
+      <p class="el-status-bar-field">Signed in as {{ request.user.username }}</p>
+      <p class="el-status-bar-field">Member since {{ request.user.date_joined|date:"F Y" }}</p>
     </div>
+  </section>
 </div>
 
-<style>
-    /* Theme-adaptive CSS variables */
-    :root {
-        --bg-color: #c0c0c0;
-        --text-color: #000;
-        --text-muted: #666;
-        --border-dark: #808080;
-        --border-light: #dfdfdf;
-        --window-bg: #c0c0c0;
-        --button-bg: #c0c0c0;
-        --button-text: #000;
-        --button-hover: #e0e0e0;
-        --progress-bg: #fff;
-        --progress-bar: #008080;
-        --shadow-color: rgba(0,0,0,0.25);
-        --profile-bg: #f0f0f0;
-    }
-
-    @media (prefers-color-scheme: dark) {
-        :root {
-            --bg-color: #383838;
-            --text-color: #ffffff;
-            --text-muted: #b0b0b0;
-            --border-dark: #2a2a2a;
-            --border-light: #505050;
-            --window-bg: #404040;
-            --button-bg: #505050;
-            --button-text: #ffffff;
-            --button-hover: #606060;
-            --progress-bg: #2a2a2a;
-            --progress-bar: #00a0a0;
-            --shadow-color: rgba(0,0,0,0.5);
-            --profile-bg: #2a2a2a;
-        }
-
-        .title-bar {
-            background: linear-gradient(90deg, var(--win98-dark), var(--win98-light));
-        }
-    }
-
-    /* Layout styles */
-    .profile-layout {
-        display: flex;
-        justify-content: center;
-    }
-    
-    .main-content {
-        flex: 1;
-        max-width: 1000px;
-    }
-
-    /* Window styling removed to use default 98.css styles */
-    .window {
-        background-color: var(--window-bg);
-    }
-
-    .window-body {
-        background-color: var(--win98-gray);
-        color: var(--win98-text);
-        padding: 12px;
-        font-family: 'MS Sans Serif', Tahoma, sans-serif;
-        font-size: 11px;
-    }
-
-    .sunken-panel {
-        border: 2px solid;
-        border-color: var(--win98-dark) var(--win98-light) var(--win98-light) var(--win98-dark);
-        background-color: var(--win98-input-bg);
-        padding: 8px;
-        margin: 4px 0;
-    }    .status-bar {
-        display: flex;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        border: 2px solid;
-        border-color: var(--win98-dark) var(--win98-light) var(--win98-light) var(--win98-dark);
-        border-top: none;
-        padding: 2px 4px;
-        background-color: var(--win98-gray);
-        color: var(--win98-text);
-        font-family: 'MS Sans Serif', Tahoma, sans-serif;
-        font-size: 11px;
-        margin-top: 2px;
-    }
-    
-    .status-bar-field {
-        font-size: 11px;
-        margin-right: 10px;
-        border: 1px solid;
-        border-color: var(--win98-dark) var(--win98-light) var(--win98-light) var(--win98-dark);
-        padding: 0 4px;
-        flex: 1;
-    }
-
-    .btn {
-        background-color: var(--win98-gray);
-        color: var(--win98-text);
-        font-family: 'MS Sans Serif', sans-serif;
-        font-size: 11px;
-        cursor: pointer;
-        text-align: center;
-        min-width: 75px;
-        padding: 4px 12px;
-        
-        /* Authentic Win98 Button Style */
-        border-top: 1px solid var(--win98-light);
-        border-left: 1px solid var(--win98-light);
-        border-right: 1px solid var(--win98-black);
-        border-bottom: 1px solid var(--win98-black);
-        box-shadow: 1px 1px 0 var(--win98-black), inset 1px 1px 0 var(--win98-light), inset -1px -1px 0 var(--win98-dark);
-        transition: none;
-    }
-
-    .btn:hover {
-        background-color: var(--win98-gray);
-    }
-
-    .btn:active {
-        /* Win98 Pressed Style (Inset) */
-        border-top: 1px solid var(--win98-black);
-        border-left: 1px solid var(--win98-black);
-        border-right: 1px solid var(--win98-light);
-        border-bottom: 1px solid var(--win98-light);
-        box-shadow: inset 1px 1px 0 var(--win98-dark);
-        
-        /* Dithered pattern for active state */
-        background-image: linear-gradient(45deg, var(--win98-active-pattern) 25%, transparent 25%, transparent 75%, var(--win98-active-pattern) 75%, var(--win98-active-pattern)), 
-                          linear-gradient(45deg, var(--win98-active-pattern) 25%, transparent 25%, transparent 75%, var(--win98-active-pattern) 75%, var(--win98-active-pattern));
-        background-position: 0 0, 1px 1px;
-        background-size: 4px 4px;
-        
-        /* Shift text */
-        padding-top: 5px;
-        padding-left: 13px;
-        padding-bottom: 3px;
-        padding-right: 11px;
-    }
-
-    .btn:focus {
-        outline: 1px dotted var(--win98-text);
-        outline-offset: -4px;
-    }    /* Form styling */
-    input[type="text"], input[type="time"], input[type="checkbox"] {
-        background-color: var(--win98-input-bg);
-        color: var(--win98-input-text);
-        border: 2px solid;
-        border-color: var(--win98-dark) var(--win98-light) var(--win98-light) var(--win98-dark);
-        font-family: 'MS Sans Serif', Tahoma, sans-serif;
-        font-size: 11px;
-    }
-
-    input[type="text"], input[type="time"] {
-        padding: 2px 4px;
-        box-sizing: border-box;
-    }
-
-    input[type="text"]:read-only {
-        background-color: var(--win98-gray);
-        color: var(--text-muted);
-    }
-
-    input[type="checkbox"] {
-        width: 13px;
-        height: 13px;
-        margin-right: 6px;
-        vertical-align: middle;
-        appearance: none;
-        -webkit-appearance: none;
-        background-color: var(--win98-input-bg);
-        border: 2px solid;
-        border-color: var(--win98-dark) var(--win98-light) var(--win98-light) var(--win98-dark);
-        /* position: relative; Removed to fix mobile layout issues */
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    input[type="checkbox"]:checked::after {
-        content: '✓';
-        /* position: absolute; */
-        /* top: -3px; */
-        /* left: 1px; */
-        font-size: 12px;
-        font-weight: bold;
-        color: var(--win98-text);
-        line-height: 1;
-    }
-
-    label {
-        font-family: 'MS Sans Serif', Tahoma, sans-serif;
-        font-size: 11px;
-        vertical-align: middle;
-    }
-
-    h4 {
-        font-family: 'MS Sans Serif', Tahoma, sans-serif;
-        font-size: 11px;
-        font-weight: bold;
-        margin: 0 0 8px 0;
-    }    .field-row {
-        display: flex;
-        align-items: center;
-        margin-bottom: 8px;
-    }
-
-    .field-row form {
-        margin: 0;
-        display: inline-block;
-    }
-
-    .field-row.button-row {
-        gap: 8px;
-    }.field-row-stacked {
-        display: block;
-    }
-
-    small {
-        font-family: 'MS Sans Serif', Tahoma, sans-serif;
-        font-size: 10px;
-        color: var(--text-muted);
-    }
-
-    /* Mobile responsive */
-    @media (max-width: 768px) {
-        .profile-layout {
-            flex-direction: column;
-        }
-        
-        .main-content {
-            flex: 1;
-            width: 100%;
-        }
-        
-        .container.py-4 {
-            padding: 10px !important;
-        }
-        
-        /* Prevent buttons from stretching full width on mobile */
-        .btn {
-            width: auto;
-            min-width: auto;
-            flex-shrink: 0;
-            font-size: 11px;
-            padding: 6px 10px; /* Slightly larger touch target */
-            margin-bottom: 4px;
-        }
-        
-        .field-row {
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 4px !important; /* Tighter spacing with description */
-            flex-direction: row !important; /* Ensure row direction */
-            align-items: center !important;
-        }
-        
-        /* Reset indentation for descriptions and fields on mobile */
-        small[style*="margin-left"],
-        .field-row[style*="margin-left"] {
-            margin-left: 0 !important;
-        }
-
-        /* Reduce gap after descriptions */
-        small {
-            margin-bottom: 12px !important;
-        }
-        
-        /* Fix quiet hours section specifically */
-        label[style*="margin-left"] {
-            margin-left: 0 !important;
-        }
-
-        /* Ensure quiet hours inputs are aligned nicely */
-        input[type="time"] {
-            margin-left: 4px;
-        }
-
-        /* Fix alignment in quiet hours row by removing margin-top added by field-row-stacked *+* */
-        .field-row[style*="flex-wrap: nowrap"] > div {
-            margin-top: 0 !important;
-        }
-        
-        .field-row[style*="justify-content: flex-end"] {
-            justify-content: flex-start !important;
-        }
-
-        /* Make notification buttons stack on mobile */
-        .field-row[style*="justify-content: space-between"] {
-            flex-direction: column;
-            align-items: flex-start !important;
-            gap: 12px;
-        }
-
-        .field-row[style*="justify-content: space-between"] > div {
-            width: 100%;
-        }
-
-        .field-row[style*="justify-content: space-between"] > div[style*="display: flex"] {
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-        
-        /* Improve input sizing on mobile */
-        input[type="text"], 
-        input[type="time"],
-        textarea {
-            max-width: 100%;
-        }
-        
-        /* Better spacing for sunken panels */
-        .sunken-panel {
-            padding: 12px !important;
-            margin-bottom: 15px !important;
-        }
-        
-        /* Adjust button row spacing */
-        .field-row.button-row {
-            margin-top: 10px;
-        }
-    }
-</style>
-
 <script src="{% static 'js/push-notifications.js' %}"></script>
-<script>
-    // Add a confirmation message when settings are saved
-    document.addEventListener('DOMContentLoaded', function() {
-        // Target the first form (settings form) specifically
-        const settingsForm = document.querySelector('form:first-of-type');
-        if (settingsForm) {
-            settingsForm.addEventListener('submit', function(e) {
-                // You could add form validation here if needed
-                console.log('Settings form submitted');
-            });
-        }
-
-        // Initialize push notification functionality
-        initializePushNotifications();
-    });
-
-    // Push Notification Management
-    async function initializePushNotifications() {
-        const subscribeBtn = document.getElementById('subscribe-btn');
-        const unsubscribeBtn = document.getElementById('unsubscribe-btn');
-        const testNotificationBtn = document.getElementById('test-notification-btn');
-        const subscriptionStatus = document.getElementById('subscription-status');
-        const permissionStatus = document.getElementById('permission-status');
-
-        // Check if push notifications are supported
-        if (!window.pushNotificationManager.isSupported) {
-            subscriptionStatus.textContent = '❌ Not Supported';
-            subscriptionStatus.style.color = 'red';
-            permissionStatus.textContent = 'Your browser does not support push notifications';
-            subscribeBtn.disabled = true;
-            return;
-        }
-
-        // Initialize the push notification manager
-        try {
-            await window.pushNotificationManager.initialize();
-            await updatePushSubscriptionStatus();
-        } catch (error) {
-            console.error('Error initializing push notifications:', error);
-            subscriptionStatus.textContent = '❌ Error';
-            subscriptionStatus.style.color = 'red';
-            permissionStatus.textContent = 'Failed to initialize: ' + error.message;
-        }
-
-        // Subscribe button click
-        subscribeBtn.addEventListener('click', async () => {
-            try {
-                subscribeBtn.disabled = true;
-                subscribeBtn.textContent = 'Subscribing...';
-                
-                await window.pushNotificationManager.subscribe();
-                await updatePushSubscriptionStatus();
-                
-                // Clear the notification alert dismissal flag
-                localStorage.removeItem('notificationAlertDismissed');
-                
-                showNotificationMessage('✅ Successfully subscribed to push notifications!', 'success');
-            } catch (error) {
-                console.error('Subscription error:', error);
-                showNotificationMessage('❌ Failed to subscribe: ' + error.message, 'error');
-                subscribeBtn.disabled = false;
-                subscribeBtn.textContent = 'Subscribe';
-            }
-        });
-
-        // Unsubscribe button click
-        unsubscribeBtn.addEventListener('click', async () => {
-            if (!await elConfirm('Stop push notifications on this device?',
-                                 {title: 'Notifications', ok: 'Unsubscribe', danger: true})) {
-                return;
-            }
-
-            try {
-                unsubscribeBtn.disabled = true;
-                unsubscribeBtn.textContent = 'Unsubscribing...';
-                
-                await window.pushNotificationManager.unsubscribe();
-                await updatePushSubscriptionStatus();
-                
-                showNotificationMessage('✅ Successfully unsubscribed from push notifications', 'success');
-            } catch (error) {
-                console.error('Unsubscription error:', error);
-                showNotificationMessage('❌ Failed to unsubscribe: ' + error.message, 'error');
-                unsubscribeBtn.disabled = false;
-                unsubscribeBtn.textContent = 'Unsubscribe';
-            }
-        });
-
-        // Test notification button click (only for admin users)
-        if (testNotificationBtn) {
-            testNotificationBtn.addEventListener('click', async () => {
-                try {
-                    testNotificationBtn.disabled = true;
-                    testNotificationBtn.textContent = 'Sending...';
-                    
-                    console.log('Sending test notification request...');
-                    
-                    // Send test notification via backend
-                    const response = await fetch('/api/notifications/test/', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRFToken': getCsrfToken(),
-                        },
-                        credentials: 'same-origin',
-                        body: JSON.stringify({ type: 'movie' })
-                    });
-                    
-                    console.log('Response status:', response.status);
-                    const data = await response.json();
-                    console.log('Response data:', data);
-                    
-                    if (response.ok) {
-                        const successCount = data.result?.success || 0;
-                        const failedCount = data.result?.failed || 0;
-                        
-                        if (successCount > 0) {
-                            showNotificationMessage(`✅ Test sent to ${successCount} device(s)! Check your notifications.`, 'success');
-                        } else if (failedCount > 0) {
-                            showNotificationMessage(`⚠️ Failed to send to ${failedCount} device(s).`, 'error');
-                        } else {
-                            showNotificationMessage('⚠️ No active subscriptions found.', 'error');
-                        }
-                    } else {
-                        const errorMsg = data.detail || data.error || 'Unknown error';
-                        showNotificationMessage('❌ Failed: ' + errorMsg, 'error');
-                    }
-                } catch (error) {
-                    console.error('Test notification error:', error);
-                    showNotificationMessage('❌ Error: ' + error.message, 'error');
-                } finally {
-                    testNotificationBtn.disabled = false;
-                    testNotificationBtn.textContent = 'Send Test';
-                }
-            });
-        }
-    }
-
-    function showNotificationMessage(message, type) {
-        const messageEl = document.getElementById('notification-message');
-        messageEl.textContent = message;
-        messageEl.style.display = 'block';
-        
-        // Style based on type
-        if (type === 'success') {
-            messageEl.style.backgroundColor = '#d4edda';
-            messageEl.style.color = '#155724';
-            messageEl.style.border = '1px solid #c3e6cb';
-        } else if (type === 'error') {
-            messageEl.style.backgroundColor = '#f8d7da';
-            messageEl.style.color = '#721c24';
-            messageEl.style.border = '1px solid #f5c6cb';
-        } else {
-            messageEl.style.backgroundColor = '#d1ecf1';
-            messageEl.style.color = '#0c5460';
-            messageEl.style.border = '1px solid #bee5eb';
-        }
-        
-        // Hide after 5 seconds
-        setTimeout(() => {
-            messageEl.style.display = 'none';
-        }, 5000);
-    }
-
-    function getCsrfToken() {
-        const name = 'csrftoken';
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
-    }
-
-    async function updatePushSubscriptionStatus() {
-        const subscribeBtn = document.getElementById('subscribe-btn');
-        const unsubscribeBtn = document.getElementById('unsubscribe-btn');
-        const testNotificationBtn = document.getElementById('test-notification-btn');
-        const subscriptionStatus = document.getElementById('subscription-status');
-        const permissionStatus = document.getElementById('permission-status');
-
-        try {
-            const isSubscribed = await window.pushNotificationManager.isSubscribed();
-            const permission = Notification.permission;
-
-            // Update status text and color
-            if (isSubscribed) {
-                subscriptionStatus.textContent = '✅ Active';
-                subscriptionStatus.style.color = 'green';
-                subscribeBtn.style.display = 'none';
-                unsubscribeBtn.style.display = 'inline-block';
-                unsubscribeBtn.disabled = false;
-                unsubscribeBtn.textContent = 'Unsubscribe';
-                if (testNotificationBtn) {
-                    testNotificationBtn.style.display = 'inline-block';
-                    testNotificationBtn.disabled = false;
-                    testNotificationBtn.textContent = 'Send Test';
-                }
-            } else {
-                subscriptionStatus.textContent = '⚠️ Not Subscribed';
-                subscriptionStatus.style.color = 'orange';
-                subscribeBtn.style.display = 'inline-block';
-                unsubscribeBtn.style.display = 'none';
-                if (testNotificationBtn) {
-                    testNotificationBtn.style.display = 'none';
-                }
-                
-                if (permission === 'denied') {
-                    subscribeBtn.disabled = true;
-                    subscribeBtn.textContent = 'Permission Denied';
-                    subscriptionStatus.textContent = '❌ Blocked';
-                    subscriptionStatus.style.color = 'red';
-                } else {
-                    subscribeBtn.disabled = false;
-                    subscribeBtn.textContent = 'Subscribe';
-                }
-            }
-
-            // Update permission status message
-            if (permission === 'granted') {
-                permissionStatus.textContent = isSubscribed ? 
-                    'You are receiving push notifications' : 
-                    'Permission granted - click Subscribe to enable';
-            } else if (permission === 'denied') {
-                permissionStatus.textContent = 'Permission denied - please enable notifications in your browser settings';
-            } else {
-                permissionStatus.textContent = 'Click Subscribe to enable push notifications';
-            }
-
-        } catch (error) {
-            console.error('Error checking subscription status:', error);
-            subscriptionStatus.textContent = '❓ Unknown';
-            subscriptionStatus.style.color = 'gray';
-            permissionStatus.textContent = 'Error checking status';
-        }
-    }
-    
-    // Copy API key to clipboard functionality
-    document.getElementById('copy-api-key').addEventListener('click', function() {
-        const apiKeyInput = document.getElementById('api_key');
-        apiKeyInput.select();
-        apiKeyInput.setSelectionRange(0, 99999); // For mobile devices
-        
-        try {
-            // Try the modern clipboard API first
-            navigator.clipboard.writeText(apiKeyInput.value).then(function() {
-                elToast('API key copied');
-            }).catch(function() {
-                // Fallback to the older method
-                document.execCommand('copy');
-                elToast('API key copied');
-            });
-        } catch (err) {
-            // Final fallback
-            document.execCommand('copy');
-            elToast('API key copied');
-        }
-    });
-
-    // Broadcast form handler (admin only)
-    const broadcastForm = document.getElementById('broadcast-form');
-    if (broadcastForm) {
-        broadcastForm.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            
-            const submitBtn = document.getElementById('broadcast-submit-btn');
-            const statusDiv = document.getElementById('broadcast-message-status');
-            const originalBtnText = submitBtn.textContent;
-            
-            // Confirm before sending
-            if (!await elConfirm('Send this notification to ALL users?',
-                                 {title: 'Broadcast', ok: 'Send', danger: true})) {
-                return;
-            }
-            
-            // Disable button and show loading
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Sending...';
-            statusDiv.style.display = 'none';
-            
-            try {
-                const formData = new FormData(broadcastForm);
-                const response = await fetch(window.location.href, {
-                    method: 'POST',
-                    body: formData,
-                    credentials: 'same-origin'
-                });
-                
-                const text = await response.text();
-                
-                if (response.ok) {
-                    // Parse response to get success count
-                    const parser = new DOMParser();
-                    const doc = parser.parseFromString(text, 'text/html');
-                    const successMsg = doc.querySelector('.broadcast-success-message');
-                    
-                    if (successMsg) {
-                        statusDiv.textContent = successMsg.textContent;
-                        statusDiv.style.backgroundColor = '#d4edda';
-                        statusDiv.style.color = '#155724';
-                        statusDiv.style.border = '1px solid #c3e6cb';
-                    } else {
-                        statusDiv.textContent = '✅ Broadcast sent successfully!';
-                        statusDiv.style.backgroundColor = '#d4edda';
-                        statusDiv.style.color = '#155724';
-                        statusDiv.style.border = '1px solid #c3e6cb';
-                    }
-                    statusDiv.style.display = 'block';
-                    
-                    // Clear form
-                    broadcastForm.reset();
-                } else {
-                    throw new Error('Failed to send broadcast');
-                }
-            } catch (error) {
-                console.error('Broadcast error:', error);
-                statusDiv.textContent = '❌ Failed to send broadcast. Please try again.';
-                statusDiv.style.backgroundColor = '#f8d7da';
-                statusDiv.style.color = '#721c24';
-                statusDiv.style.border = '1px solid #f5c6cb';
-                statusDiv.style.display = 'block';
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.textContent = originalBtnText;
-            }
-        });
-    }
-</script>
+<script src="{% static 'js/el-settings.js' %}" defer></script>
 {% endblock %}

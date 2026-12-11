@@ -2462,6 +2462,20 @@ button:is(.el-btn, .el-combo, .el-link-button) {
   text-shadow: none;
 }
 
+/* 98.css hides every checkbox (opacity 0, position fixed) and base.html gives phone inputs
+   min-height 38px; .el-checkbox sets its own position. */
+.el-checkbox input[type="checkbox"] { opacity: 1; min-height: 0; }
+
+/* the primary button on a page that loads 98.css (settings): keep its ring on hover and press */
+button.el-btn-primary:not(:disabled):hover {
+  text-shadow: none;
+  box-shadow: 0 0 0 1px var(--el-edge), inset -1px -1px 0 0 var(--el-shadow), inset 1px 1px 0 0 var(--el-face-light);
+}
+button.el-btn-primary:not(:disabled):active {
+  text-shadow: none;
+  box-shadow: 0 0 0 1px var(--el-edge), inset 1px 1px 0 0 var(--el-shadow);
+}
+
 /* hover/active: 98.css's `button:not(:disabled):hover` (0,2,1) draws the pressed bevel.
    The primary button keeps its own rules (it only appears where 98.css is absent). */
 button.el-btn:not(.el-btn-primary):not(:disabled):hover {
@@ -2803,7 +2817,8 @@ button:is(.el-btn, .el-combo, .el-link-button, .el-search-jump, .el-tab, .ca-sho
 .el-pf .el-pf-bio { margin-top: 8px; font-size: 13px; line-height: 18px; white-space: pre-line; overflow-wrap: anywhere; }
 
 .el-pf-actions { display: flex; gap: 8px; margin-top: 10px; }
-.el-pf-btn {
+.el-pf-btn,
+.el-set-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2813,14 +2828,16 @@ button:is(.el-btn, .el-combo, .el-link-button, .el-search-jump, .el-tab, .ca-sho
   text-decoration: none;
 }
 .el-pf-actions .el-pf-btn { flex: 1 1 0; }
-.el-pf-btn img { width: 16px; height: 16px; image-rendering: pixelated; }
+.el-pf-btn img,
+.el-set-btn img { width: 16px; height: 16px; image-rendering: pixelated; }
 
 /* facts: a status bar, number first in every field */
 .el-pf .el-pf-facts { margin: 10px 0 0; }
 .el-pf-facts .status-bar-field { flex: 1 1 auto; min-width: 0; padding: 4px 6px; font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* section headings */
-.el-pf-h { display: flex; align-items: baseline; gap: 6px; margin: 16px 0 6px; font-size: 14px; font-weight: 700; line-height: 18px; }
+.el-pf-h,
+.el-set-h { display: flex; align-items: baseline; gap: 6px; margin: 16px 0 6px; font-size: 14px; font-weight: 700; line-height: 18px; }
 .el-pf-h .el-pf-n { color: var(--el-muted); }
 .el-pf-h-link { display: inline-flex; align-items: center; min-height: 32px; margin: -7px 0 -7px auto; padding: 0 2px 0 12px; font-size: 13px; font-weight: 400; color: var(--el-link); }
 
@@ -2985,6 +3002,80 @@ a.el-pf-row:focus-visible,
   .el-pf-people { grid-area: people; }
   .el-pf-shelves > .el-pf-h:first-child { margin-top: 0; }
   .el-pf-shelves .el-pf-tile-item { flex-basis: 104px; }
+}
+
+/* ---------- Settings (custom_auth/templates/settings_page.html, js/el-settings.js) ----------
+   One window, Win98 property-sheet style: the profile's section headings, then each group's
+   controls on the window face inside an etched frame (wells are for lists, as on the profile).
+   Checkbox rows are the whole label, so the name and the hint under it toggle too. */
+.el-set-page { max-width: 640px; margin: 0 auto; padding: 12px 10px 0; }
+.el-set { width: 100%; background-color: var(--el-face); color: var(--el-text); }
+.el-set h1.title-bar-text { margin: 0; line-height: inherit; }
+.el-set .window-body.el-set-body { margin: 0; padding: 4px 12px 14px; }
+.el-set p { margin: 0; }
+.el-set .el-set-alert { margin: 10px 0 0; }
+.el-set-tag { font-size: 12px; font-weight: 400; color: var(--el-muted); }
+
+/* a group: Win98's etched frame, a dark line with a light one under it */
+.el-set-group {
+  border: 1px solid var(--el-shadow);
+  box-shadow: inset 1px 1px 0 var(--el-highlight), 1px 1px 0 var(--el-highlight);
+}
+.el-set-pad { padding: 10px; }
+
+/* checkbox rows: box, then the name with a hint under it */
+.el-set .el-set-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 6px 10px; }
+.el-set-row input[type="checkbox"] { margin-top: 1px; }
+.el-set-pad > .el-set-row { padding: 6px 0 0; }
+.el-set-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.el-set-name { font-size: 13px; line-height: 18px; color: var(--el-text); }
+.el-set-hint { font-size: 12px; line-height: 16px; color: var(--el-muted); }
+.el-set-pad > .el-set-hint { margin-top: 6px; }
+.el-set-pad > .el-set-hint:first-child { margin-top: 0; }
+.el-set-note { padding: 8px 10px 0; font-size: 12px; color: var(--el-muted); }
+
+/* push on this device: the state is a word, coloured only as a second cue */
+.el-set-push { padding: 10px; border-bottom: 1px solid var(--el-shadow); box-shadow: 0 1px 0 var(--el-highlight); }
+.el-set-push-line { display: flex; align-items: baseline; gap: 8px; }
+.el-set-push .el-set-hint { margin-top: 2px; }
+.el-set-state { font-size: 13px; font-weight: 700; }
+.el-set-state[data-state="on"] { color: var(--el-success-text); }
+.el-set-state:is([data-state="blocked"], [data-state="error"]) { color: var(--el-danger-text); }
+
+/* quiet hours: From and To under the row's text */
+.el-set-times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 10px 10px 37px; }
+/* align-items: something upstream centres label contents; the theme follows the OS, so the
+   native clock icon does too */
+.el-set .el-set-time { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; font-size: 12px; }
+.el-set-time .el-input { min-height: 36px; padding: 4px 8px; color-scheme: light dark; }
+
+/* buttons: one row, equal widths, wrapping when a label doesn't fit; a form inside is invisible
+   to the layout so its button lines up with the rest */
+.el-set-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.el-set-actions > form { display: contents; }
+.el-set-actions .el-set-btn { flex: 1 1 0; min-width: max-content; }
+.el-set-btn[hidden] { display: none; }
+.el-set .el-set-save { margin-top: 12px; }
+/* read-only: Win98 draws it on the face with normal text. 98.css's :read-only rule (0,2,1) made it
+   #808080 on #c0c0c0 (2.2:1) in both themes. */
+.el-set input.el-input.el-set-key { min-height: 36px; padding: 4px 8px; color: var(--el-text); background-color: var(--el-face); text-overflow: ellipsis; }
+.el-set .el-set-textarea { min-height: 84px; line-height: 1.45; resize: vertical; }
+.el-set .el-field { margin-bottom: 10px; }
+
+@media (pointer: coarse) {
+  .el-set .el-set-btn { min-height: 44px; }
+  .el-set .el-set-row { min-height: 52px; padding: 8px 10px; }
+  .el-set-pad > .el-set-row { padding: 8px 0 0; }
+  .el-set-row input[type="checkbox"] { margin-top: -2px; }
+  .el-set-name { font-size: 14px; }
+  .el-set-times { padding-left: 42px; }
+  .el-set-time { font-size: 13px; }
+  .el-set-time .el-input,
+  .el-set input.el-input.el-set-key { min-height: 44px; }
+}
+
+@media (min-width: 768px) {
+  .el-set-page { padding: 20px 20px 12px; }
 }
 
 /* ---------- Discover's windows (keep this block last) ----------

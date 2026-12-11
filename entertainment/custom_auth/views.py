@@ -3309,21 +3309,27 @@ def settings_page(request):
                 if success_count > 0 or queued_count > 0:
                     msg_parts = []
                     if success_count > 0:
-                        msg_parts.append(f"✅ Sent to {success_count} user(s)")
+                        msg_parts.append(f"sent to {success_count} user(s)")
                     if queued_count > 0:
-                        msg_parts.append(f"⏰ Queued for {queued_count} user(s) in quiet hours")
+                        msg_parts.append(f"queued for {queued_count} in quiet hours")
                     if failed_count > 0:
-                        msg_parts.append(f"❌ {failed_count} failed")
+                        msg_parts.append(f"{failed_count} failed")
+                    said = " · ".join(msg_parts)
                     
                     messages.success(
                         request, 
-                        " | ".join(msg_parts),
+                        said[0].upper() + said[1:],
                         extra_tags='broadcast-success-message'
                     )
                 else:
-                    messages.warning(request, "⚠️ No users received the broadcast.")
+                    messages.warning(request, "No users received the broadcast.")
                 
                 return redirect('settings_page')
+            # Without this the POST fell through to the settings save below, which read every
+            # unticked box as off and cleared the sender's own settings.
+            from django.contrib import messages
+            messages.error(request, "A broadcast needs a title and a message.")
+            return redirect('settings_page')
         
         # Check if user wants to regenerate API key
         if 'regenerate_api_key' in request.POST:
@@ -3348,26 +3354,15 @@ def settings_page(request):
         notification_prefs.quiet_hours_enabled = 'quiet_hours_enabled' in request.POST
         
         # Handle quiet hours times
-        quiet_start = request.POST.get('quiet_hours_start')
-        quiet_end = request.POST.get('quiet_hours_end')
-        
-        if quiet_start:
-            from datetime import datetime
+        # Both columns are NOT NULL: an empty or unreadable time keeps the saved one (it used to
+        # be set to None, and the save raised IntegrityError).
+        from datetime import datetime
+        for field in ('quiet_hours_start', 'quiet_hours_end'):
             try:
-                notification_prefs.quiet_hours_start = datetime.strptime(quiet_start, '%H:%M').time()
+                setattr(notification_prefs, field,
+                        datetime.strptime(request.POST.get(field, ''), '%H:%M').time())
             except ValueError:
-                notification_prefs.quiet_hours_start = None
-        else:
-            notification_prefs.quiet_hours_start = None
-            
-        if quiet_end:
-            from datetime import datetime
-            try:
-                notification_prefs.quiet_hours_end = datetime.strptime(quiet_end, '%H:%M').time()
-            except ValueError:
-                notification_prefs.quiet_hours_end = None
-        else:
-            notification_prefs.quiet_hours_end = None
+                pass
         
         notification_prefs.save()
         

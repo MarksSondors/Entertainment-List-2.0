@@ -473,6 +473,13 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
   across a phone and the fourth always shows a part. Every score's tooltip names whose score it
   is. One column on phones; from 1024 px the person and Recent activity sit on the left (340 px),
   the poster rows and People on the right.
+- **Settings (`el-set-*`):** one window, 640 px at most, in the profile's section headings. Each
+  group's controls sit on the window face in an etched frame (wells are for lists). A checkbox row
+  is the whole label: the box, a 13 px name (14 px on touch) and a 12 px muted hint under it, at
+  least 52 px tall on touch. Push for this device is a word (On, Off, Blocked, Unknown) with colour
+  as a second cue, then Turn on / Turn off. Save settings is the window's primary button, right
+  after the two groups it saves. Buttons in a group share one row at equal widths and wrap when a
+  label does not fit. A new API key asks first, because the Stremio addon's URL carries the key.
 
 ## Do's and Don'ts
 
@@ -490,7 +497,7 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
 - **Do** build new UI from `el/components.css` (`el-window`, `el-title-bar`, `el-field`, `el-input`,
   `el-btn`, `el-btn-primary`, `el-checkbox`, `el-alert`, `el-status-bar`, `el-combo` + `el-listbox`,
   `el-result`, `el-chip`, `el-search`, `el-card`, `el-progress`, `el-tabs`, `el-dlg`, `el-wl`,
-  `el-pf`). A new
+  `el-pf`, `el-set`). A new
   shared component goes there, with the `el-` prefix, so
   it cannot collide with 98.css, Bootstrap or old page CSS. While inner pages still load 98.css, add
   the component's `button`/`input` overrides to the "98.css guard" block in the same file.
@@ -534,10 +541,11 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
 | area | follows this file |
 |---|---|
 | Sign-in page | yes: built from `el/tokens.css`, `el/fonts.css`, `el/components.css` |
-| Inner pages | same three files. Palette, font, window frame, title bar, buttons: yes, via `theme.css` (maps old classes and token names onto them). Markup on `el-*` classes, type scale, CSS delivery, touch sizes: not yet, one component at a time. 33 templates besides `base.html` still carry a `<style>` block (3 of them components) |
+| Inner pages | same three files. Palette, font, window frame, title bar, buttons: yes, via `theme.css` (maps old classes and token names onto them). Markup on `el-*` classes, type scale, CSS delivery, touch sizes: not yet, one component at a time. 32 templates besides `base.html` still carry a `<style>` block (3 of them components) |
 | Discover | yes for CSS delivery: no `<style>` block and one inline style (a computed column count). Its sections, search, add dialog and pick dialogs are `el-*` components; its windows still use 98.css's `.window` markup, coloured by the `el-page-discover` block |
 | Watchlist | yes: `el-wl-*` component, tabs and segment buttons from the shared set, no `<style>` block, no inline style |
 | Profile | yes: `el-pf-*` component, tabs and chips from the shared set, no `<style>` block, no inline style |
+| Settings | yes: `el-set-*` component, shared checkbox, field, alert and status bar, no `<style>` block, no inline style |
 | Explorer | no dark mode |
 
 Measured findings and their status are kept with the agent tooling, in the
