@@ -2765,6 +2765,7 @@ button:is(.el-btn, .el-combo, .el-link-button, .el-search-jump, .el-tab, .ca-sho
 .el-pf .el-pf-avatar {
   flex: 0 0 auto;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);  /* see .el-pf-face */
   place-items: center;
   width: 64px;
   height: 64px;
@@ -2929,6 +2930,9 @@ a.el-pf-row:focus-visible,
   position: relative;
   flex: 0 0 auto;
   display: grid;
+  /* a fixed track, so the picture's height: 100% means the square and not the picture's own height
+     (with the default auto track, a portrait picture grew the track and hung out of the box) */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: 36px;
   height: 36px;
