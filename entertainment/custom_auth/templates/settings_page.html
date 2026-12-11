@@ -197,7 +197,7 @@
                          <form action="{% url 'download_dataset' %}" method="post">
                             {% csrf_token %}
                             <div class="field-row" style="justify-content: flex-start;">
-                                <button type="submit" class="btn" onclick="return confirm('Download ~240MB dataset? This runs in the background.')">⬇️ Download MovieLens 32M</button>
+                                <button type="submit" class="btn" onclick="return elConfirmSubmit(this, 'Download the MovieLens dataset (about 240 MB)? It runs in the background.', {title: 'Download Dataset', ok: 'Download'})">⬇️ Download MovieLens 32M</button>
                             </div>
                         </form>
             
@@ -688,7 +688,8 @@
 
         // Unsubscribe button click
         unsubscribeBtn.addEventListener('click', async () => {
-            if (!confirm('Are you sure you want to unsubscribe from push notifications?')) {
+            if (!await elConfirm('Stop push notifications on this device?',
+                                 {title: 'Notifications', ok: 'Unsubscribe', danger: true})) {
                 return;
             }
 
@@ -872,16 +873,16 @@
         try {
             // Try the modern clipboard API first
             navigator.clipboard.writeText(apiKeyInput.value).then(function() {
-                alert('API key copied to clipboard!');
+                elToast('API key copied');
             }).catch(function() {
                 // Fallback to the older method
                 document.execCommand('copy');
-                alert('API key copied to clipboard!');
+                elToast('API key copied');
             });
         } catch (err) {
             // Final fallback
             document.execCommand('copy');
-            alert('API key copied to clipboard!');
+            elToast('API key copied');
         }
     });
 
@@ -896,7 +897,8 @@
             const originalBtnText = submitBtn.textContent;
             
             // Confirm before sending
-            if (!confirm('Are you sure you want to send this notification to ALL users?')) {
+            if (!await elConfirm('Send this notification to ALL users?',
+                                 {title: 'Broadcast', ok: 'Send', danger: true})) {
                 return;
             }
             

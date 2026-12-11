@@ -277,7 +277,7 @@ body {
                     <div class="book-year">Hardcover: {{ entry.rating|floatformat:1 }}</div>
                     {% endif %}
                     {% if not entry.in_db %}
-                    <div class="book-year" style="color: var(--text-muted); font-style: italic;">Not in library</div>
+                    <div class="book-year" data-not-in-library style="color: var(--text-muted); font-style: italic;">Not in library</div>
                     {% endif %}
                 </div>
                 <div class="series-book-actions">
@@ -344,34 +344,28 @@ body {
 <script>
 const WATCHLIST_URL = "{% url 'books:book_watchlist' %}";
 const CSRF_TOKEN = "{{ csrf_token }}";
+const BOOK_PAGE_URL = "{% url 'books:book_page' 0 %}";
 
+// Watchlist buttons flip at once and flip back if the server says no (static/js/el-notify.js).
+// The watchlist answers 201 to an add and 204, no body, to a remove.
 function toggleWatchlist(bookId, btn) {
-    const isActive = btn.classList.contains('btn-watchlist-active');
-    fetch(WATCHLIST_URL, {
-        method: isActive ? 'DELETE' : 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': CSRF_TOKEN,
+    const add = !btn.classList.contains('btn-watchlist-active');
+    elWatchlist(btn, {
+        url: WATCHLIST_URL, id: bookId, add,
+        labels: {on: '✓ Watchlist', off: '+ Watchlist'},
+        onState: inList => {
+            btn.classList.toggle('btn-watchlist-active', inList);
+            const row = btn.closest('.series-book-row');
+            if (row && !row.classList.contains('card-reviewed')) row.classList.toggle('card-watchlist', inList);
         },
-        body: JSON.stringify({id: bookId}),
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.status === 'added' || (!isActive && data.status !== 'error')) {
-            btn.classList.add('btn-watchlist-active');
-            btn.textContent = '✓ Watchlist';
-        } else {
-            btn.classList.remove('btn-watchlist-active');
-            btn.textContent = '+ Watchlist';
-        }
-    })
-    .catch(() => alert('Could not update watchlist.'));
+    });
 }
 
+// A book that is not in the library yet: add it, then put it on the watchlist, then turn the
+// button into a normal watchlist toggle for the new book.
 function addAndWatchlist(hcId, btn) {
     btn.disabled = true;
     btn.textContent = 'Adding…';
-    // First add to DB, then add to watchlist
     fetch(`/books/add/${hcId}/`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
@@ -385,13 +379,35 @@ function addAndWatchlist(hcId, btn) {
             method: 'POST',
             headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN},
             body: JSON.stringify({id: bookId}),
+        }).then(r => {
+            if (!r.ok) throw new Error('watchlist');
+            return bookId;
         });
     })
-    .then(() => location.reload())
+    .then(bookId => {
+        // the row now looks as it would after a reload: linked title, no "Not in library"
+        const row = btn.closest('.series-book-row');
+        const title = row && row.querySelector('.book-title');
+        if (title && !title.querySelector('a')) {
+            const link = document.createElement('a');
+            link.href = BOOK_PAGE_URL.replace('/0/', `/${bookId}/`);
+            link.textContent = title.textContent.trim();
+            title.replaceChildren(link);
+        }
+        row?.querySelectorAll('.btn-add-db, .book-year[data-not-in-library]').forEach(el => el.remove());
+        row?.querySelector('.series-book-cover')?.classList.remove('missing-overlay');
+        row?.classList.add('card-watchlist');
+        btn.disabled = false;
+        btn.className = 'btn-watchlist btn-watchlist-active';
+        btn.dataset.bookId = bookId;
+        btn.textContent = '✓ Watchlist';
+        btn.onclick = () => toggleWatchlist(bookId, btn);
+        elToast('Added to your library and watchlist');
+    })
     .catch(() => {
         btn.disabled = false;
         btn.textContent = '+ Watchlist';
-        alert('Could not add book to watchlist.');
+        elToast('Could not add the book to your watchlist', {kind: 'error'});
     });
 }
 </script>

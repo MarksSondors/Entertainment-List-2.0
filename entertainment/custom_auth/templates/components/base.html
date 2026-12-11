@@ -193,6 +193,7 @@
     <link rel="stylesheet" href="{% static 'css/el/tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/el/fonts.css' %}">
     <link rel="stylesheet" href="{% static 'css/el/components.css' %}">
+    <script src="{% static 'js/el-notify.js' %}" defer></script>
     <style>
         body, button, input, select, textarea, .window, .title-bar, .status-bar, h1, h2, h3, h4, h5, h6, p, span, div, a, label, li, td, th {
             font-family: 'Pixelated MS Sans Serif', Arial, sans-serif !important;
@@ -410,16 +411,19 @@
             const isFirstTime = !localStorage.getItem('pwa-prompt-shown');
             if (isFirstTime) {
                 setTimeout(() => {
-                    if (confirm('Add Entertainment List to your home screen for a better experience?')) {
-                        deferredPrompt.prompt();
+                    localStorage.setItem('pwa-prompt-shown', 'true');
+                    if (!window.elConfirm) return;
+                    elConfirm('Add Entertainment List to your home screen?',
+                              {title: 'Install App', ok: 'Install', cancel: 'Not now'}).then(ok => {
+                        if (!ok || !deferredPrompt) return;
+                        deferredPrompt.prompt();  // the Install tap is the user gesture
                         deferredPrompt.userChoice.then((choiceResult) => {
                             if (choiceResult.outcome === 'accepted') {
                                 console.log('User accepted the install prompt');
                             }
                             deferredPrompt = null;
                         });
-                    }
-                    localStorage.setItem('pwa-prompt-shown', 'true');
+                    });
                 }, 3000); // Show after 3 seconds
             }
         });

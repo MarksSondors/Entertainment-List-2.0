@@ -1947,6 +1947,49 @@ body.el-dlg-open { overflow: hidden; }
   .el-dlg-backdrop .el-dlg { animation: none; }
 }
 
+/* ---------- Confirm and toast: Win98 stand-ins for confirm() and alert() (issue #15) ----------
+   static/js/el-notify.js builds both on first use. The confirm is the dialog above with one
+   line of text and OK/Cancel; the toast is a small window above the bottom navbar that
+   leaves by itself (tap to close sooner). */
+
+@media (min-width: 561px) {
+  .el-ask .el-dlg { width: min(400px, 100%); }
+}
+.el-ask .el-ask-text { margin: 0; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+
+.window.el-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px)); /* clear of the win98 navbar */
+  z-index: 10001; /* above dialogs (10000), so an error from one is seen */
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+  margin: 0;
+  transform: translateX(-50%);
+  cursor: default;
+  animation: el-toast-in 140ms ease-out;
+}
+.window.el-toast[hidden] { display: none; }
+.el-toast-body { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+.el-toast-text { margin: 0; font-size: 12px; line-height: 1.35; color: var(--el-text); overflow-wrap: anywhere; }
+.el-toast-icon {
+  display: none;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  background: url('../../images/win98/msg_error.png') center / 16px 16px no-repeat;
+  image-rendering: pixelated;
+}
+.el-toast.is-error .el-toast-icon { display: block; }
+
+@keyframes el-toast-in {
+  from { transform: translate(-50%, 8px); opacity: 0; }
+  to { transform: translateX(-50%); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .window.el-toast { animation: none; }
+}
+
 /* ---------- Pick dialog: Quickest Watch, Random Movie, Watch Together (Discover) ----------
    The dialog above, holding a choice row, one movie and three buttons that are the same in
    every state (loaded, picking, error, nothing found): Open Movie across the top, Watchlist

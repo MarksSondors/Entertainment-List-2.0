@@ -1,88 +1,27 @@
 /**
- * Add the current TV show to the user's watchlist
+ * Watchlist button on the TV show page. It flips at once and flips back if the server says no
+ * (elWatchlist, static/js/el-notify.js). The button carries data-tvshow-id.
  */
-function addToWatchlist() {
-    // Get TV show ID from the button's data attribute
-    const button = document.querySelector('button[onclick="addToWatchlist()"]');
-    const tvShowId = button.getAttribute('data-tvshow-id');
-    
+function tvWatchlistButton() {
+    return document.querySelector('button[data-tvshow-id]');
+}
+
+function setTvWatchlist(add) {
+    const button = tvWatchlistButton();
+    const tvShowId = button && button.getAttribute('data-tvshow-id');
     if (!tvShowId) {
-        console.error('TV show ID not found');
-        alert('Error: Could not identify the TV show. Please refresh and try again.');
+        elToast('Could not find this show. Refresh the page and try again.', { kind: 'error' });
         return;
     }
-    
-    fetch('/tvshows/watchlist/', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken'),
-        },
-        body: JSON.stringify({
-            id: tvShowId
-        })
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        return response.json();
-    })
-    .then(data => {
-        // Update UI to show the TV show is now in watchlist
-        const addButton = document.querySelector('button[onclick="addToWatchlist()"]');
-        addButton.outerHTML = `<button class="retro-btn" onclick="removeFromWatchlist()" data-tvshow-id="${tvShowId}">Remove from Watchlist</button>`;
-    })
-    .catch(error => {
-        console.error('Error adding to watchlist:', error);
-        alert('Failed to add TV show to watchlist. Please try again.');
+    elWatchlist(button, {
+        url: '/tvshows/watchlist/', id: tvShowId, add,
+        onState: inList => button.setAttribute('onclick', inList ? 'removeFromWatchlist()' : 'addToWatchlist()'),
     });
 }
 
-/**
- * Remove the current TV show from the user's watchlist
- */
-function removeFromWatchlist() {
-    // Get TV show ID from the button's data attribute
-    const button = document.querySelector('button[onclick="removeFromWatchlist()"]');
-    const tvShowId = button.getAttribute('data-tvshow-id');
-    
-    if (!tvShowId) {
-        console.error('TV show ID not found');
-        alert('Error: Could not identify the TV show. Please refresh and try again.');
-        return;
-    }
-    
-    fetch('/tvshows/watchlist/', {
-        method: 'DELETE',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken'),
-        },
-        body: JSON.stringify({
-            id: tvShowId
-        })
-    })
-    .then(response => {
-        if (!response.ok) {
-            throw new Error('Network response was not ok');
-        }
-        // Handle 204 No Content responses
-        if (response.status === 204) {
-            return {}; // Return empty object instead of parsing JSON
-        }
-        return response.json();
-    })
-    .then(_ => {
-        // Update UI to show the TV show is not in watchlist
-        const removeButton = document.querySelector('button[onclick="removeFromWatchlist()"]');
-        removeButton.outerHTML = `<button class="retro-btn" onclick="addToWatchlist()" data-tvshow-id="${tvShowId}">Add to Watchlist</button>`;
-    })
-    .catch(error => {
-        console.error('Error removing from watchlist:', error);
-        alert('Failed to remove TV show from watchlist. Please try again.');
-    });
-}
+function addToWatchlist() { setTvWatchlist(true); }
+
+function removeFromWatchlist() { setTvWatchlist(false); }
 
 /**
  * Get CSRF token from cookie for secure requests

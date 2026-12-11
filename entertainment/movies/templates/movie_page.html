@@ -1171,10 +1171,8 @@ iframe[src*="tiktok.com"] {
             deleteButton.style.cssText = 'font-family: "MS Sans Serif"; background-color: #C3C3C3; border: 2px outset; padding: 5px;';
             deleteButton.textContent = 'Delete';
             deleteButton.onclick = function() {
-                if (confirm('Are you sure you want to delete this review?')) {
-                    deleteReview(review.id, contentType);
-                    closeReviewDetailModal();
-                }
+                // deleteReview (static/js/review.js) asks first and resolves true once deleted
+                deleteReview(review.id, contentType).then(ok => { if (ok) closeReviewDetailModal(); });
             };
             
             actionsContainer.appendChild(editButton);
@@ -1233,77 +1231,21 @@ iframe[src*="tiktok.com"] {
         return cookieValue;
     }
     
-    // Function to add movie to watchlist
+    // Watchlist button: flips at once, back again if the server says no (static/js/el-notify.js)
     function addToWatchlist(movieId = {{ movie.id }}, buttonElement = null) {
-        if (!buttonElement) {
-            buttonElement = event.target;
-        }
-        
-        fetch('/movies/watchlist/', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': getCookie('csrftoken')
-            },
-            body: JSON.stringify({
-                id: movieId
-            })
-        })
-        .then(response => {
-            if (response.ok) {
-                // Update button appearance
-                buttonElement.textContent = 'Remove from Watchlist';
-                buttonElement.onclick = function() { 
-                    removeFromWatchlist(movieId, buttonElement); 
-                };
-                // Show success message
-                alert('Movie added to watchlist!');
-            } else {
-                response.json().then(data => {
-                    alert('Failed to add movie to watchlist: ' + (data.error || 'Unknown error'));
-                }).catch(() => {
-                    alert('Failed to add movie to watchlist');
-                });
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('Error adding movie to watchlist');
-        });
+        setWatchlist(movieId, buttonElement || event.currentTarget || event.target, true);
     }
-    
-    // Function to remove movie from watchlist
+
     function removeFromWatchlist(movieId = {{ movie.id }}, buttonElement = null) {
-        if (!buttonElement) {
-            buttonElement = event.target;
-        }
-        
-        fetch('/movies/watchlist/', {
-            method: 'DELETE',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': getCookie('csrftoken')
+        setWatchlist(movieId, buttonElement || event.currentTarget || event.target, false);
+    }
+
+    function setWatchlist(movieId, buttonElement, add) {
+        elWatchlist(buttonElement, {
+            url: '/movies/watchlist/', id: movieId, add,
+            onState: inList => {
+                buttonElement.onclick = () => (inList ? removeFromWatchlist : addToWatchlist)(movieId, buttonElement);
             },
-            body: JSON.stringify({
-                id: movieId
-            })
-        })
-        .then(response => {
-            if (response.ok) {
-                // Update button appearance
-                buttonElement.textContent = 'Add to Watchlist';
-                buttonElement.onclick = function() { 
-                    addToWatchlist(movieId, buttonElement); 
-                };
-                // Show success message
-                alert('Movie removed from watchlist!');
-            } else {
-                alert('Failed to remove movie from watchlist');
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert('Error removing movie from watchlist');
         });
     }
 </script>

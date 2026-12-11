@@ -156,7 +156,7 @@ class ReviewModalController {
             }
         } catch (error) {
             console.error('Error submitting review:', error);
-            alert(error.message || 'Error submitting review');
+            elToast(error.message || 'Could not save your review', { kind: 'error' });
         } finally {
             this.setSubmitting(false);
         }
@@ -277,7 +277,7 @@ function openReviewDetailModal(review, isAuthor, contentType) {
                     style="font-family: 'MS Sans Serif', Arial, sans-serif; background-color: #C3C3C3; border: 2px outset #fff; padding: 3px 8px; cursor: pointer;">
                 Edit
             </button>
-            <button onclick="if(confirm('Are you sure you want to delete this review?')) { deleteReview(${review.id}, '${contentType}'); closeReviewDetailModal(); }" 
+            <button onclick="deleteReview(${review.id}, '${contentType}').then(ok => { if (ok) closeReviewDetailModal(); })"
                     style="font-family: 'MS Sans Serif', Arial, sans-serif; background-color: #C3C3C3; border: 2px outset #fff; padding: 3px 8px; cursor: pointer;">
                 Delete
             </button>
@@ -393,7 +393,7 @@ function submitReview(contentId, contentType, event) {
     })
     .catch(error => {
         console.error('Error:', error);
-        alert(error.message || 'Error submitting review');
+        elToast(error.message || 'Could not save your review', { kind: 'error' });
     })
     .finally(() => {
         // Hide loading indicator
@@ -562,11 +562,15 @@ function editReview(id, rating, text, date) {
     openReviewModal(true);
 }
 
+/**
+ * Ask, then delete the review. Resolves true once it is deleted, false if the user said no or
+ * the delete failed (the error is shown as a toast).
+ */
 function deleteReview(id, contentType) {
-    if (confirm('Are you sure you want to delete your review?')) {
-        const endpoint = `/${contentType}s/reviews/`;
-        
-        fetch(endpoint, {
+    return elConfirm('Delete your review? This cannot be undone.',
+                     { title: 'Delete Review', ok: 'Delete', danger: true }).then(ok => {
+        if (!ok) return false;
+        return fetch(`/${contentType}s/reviews/`, {
             method: 'DELETE',
             headers: {
                 'Content-Type': 'application/json',
@@ -577,31 +581,31 @@ function deleteReview(id, contentType) {
             })
         })
         .then(response => {
-            if (response.ok) {
-                const contentId = new URLSearchParams(window.location.search).get('id') || 
-                                 window.location.pathname.split('/').filter(Boolean).pop();
-                
-                loadReviews(contentId, contentType);
-                // Reset the review button
-                const reviewButton = document.querySelector('button[onclick*="openReviewModal"]');
-                if (reviewButton) {
-                    reviewButton.textContent = 'Write a Review';
-                    reviewButton.onclick = function() { openReviewModal(); };
-                }
-                window.userReviewId = null;
-            } else {
-                return response.json().then(data => {
-                    throw new Error(data.error || 'Failed to delete review');
-                }).catch(() => {
-                    throw new Error(`Server responded with ${response.status}: ${response.statusText}`);
+            if (!response.ok) {
+                return response.json().catch(() => ({})).then(data => {
+                    throw new Error(data.error || `Could not delete the review (${response.status})`);
                 });
             }
+            const contentId = new URLSearchParams(window.location.search).get('id') ||
+                             window.location.pathname.split('/').filter(Boolean).pop();
+
+            loadReviews(contentId, contentType);
+            // Reset the review button
+            const reviewButton = document.querySelector('button[onclick*="openReviewModal"]');
+            if (reviewButton) {
+                reviewButton.textContent = 'Write a Review';
+                reviewButton.onclick = function() { openReviewModal(); };
+            }
+            window.userReviewId = null;
+            elToast('Review deleted');
+            return true;
         })
         .catch(error => {
             console.error('Error:', error);
-            alert(error.message || 'Error deleting review');
+            elToast(error.message || 'Could not delete the review', { kind: 'error' });
+            return false;
         });
-    }
+    });
 }
 
 // Enhanced Review Modal Functions

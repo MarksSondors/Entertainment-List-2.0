@@ -637,7 +637,7 @@
                             const actionsDiv = document.createElement('div');
                             actionsDiv.innerHTML = `
                                 <button onclick="editReview(${review.id},${review.rating},'${sanitizedTextForJS}','${review.date_added}')" style="font-size:12px;background:#C3C3C3;border:1px outset;padding:2px;margin-right:4px;">Edit</button>
-                                <button onclick="if(confirm('Delete this review?')){deleteReview(${review.id},'${contentType}')}" style="font-size:12px;background:#C3C3C3;border:1px outset;padding:2px;">Delete</button>`;
+                                <button onclick="deleteReview(${review.id},'${contentType}')" style="font-size:12px;background:#C3C3C3;border:1px outset;padding:2px;">Delete</button>`;
                             tdDate.appendChild(actionsDiv);
                         }
 
@@ -701,7 +701,7 @@
             const sanitizedTextForJS = review.review_text ? review.review_text.replace(/'/g,"\\'").replace(/\n/g,"\\n") : '';
             actions.innerHTML = `
                 <button onclick="editReview(${review.id},${review.rating},'${sanitizedTextForJS}','${review.date_added}');closeReviewDetailModal();" style="font-family:'MS Sans Serif',Arial,sans-serif;background:#C3C3C3;border:2px outset #fff;padding:3px 8px;cursor:pointer;">Edit</button>
-                <button onclick="if(confirm('Delete this review?')){deleteReview(${review.id},'${contentType}');closeReviewDetailModal();}" style="font-family:'MS Sans Serif',Arial,sans-serif;background:#C3C3C3;border:2px outset #fff;padding:3px 8px;cursor:pointer;">Delete</button>`;
+                <button onclick="deleteReview(${review.id},'${contentType}').then(ok=>{if(ok)closeReviewDetailModal();})" style="font-family:'MS Sans Serif',Arial,sans-serif;background:#C3C3C3;border:2px outset #fff;padding:3px 8px;cursor:pointer;">Delete</button>`;
         } else {
             actions.innerHTML = `<button onclick="closeReviewDetailModal()" style="font-family:'MS Sans Serif',Arial,sans-serif;background:#C3C3C3;border:2px outset #fff;padding:3px 8px;cursor:pointer;">Close</button>`;
         }
@@ -729,42 +729,22 @@
         return v;
     }
 
+    // Watchlist button: flips at once, back again if the server says no (static/js/el-notify.js)
     function addToWatchlist(bookId = {{ book.id }}, buttonElement = null) {
-        if (!buttonElement) buttonElement = document.getElementById('watchlist-btn');
-        fetch('/books/watchlist/', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
-            body: JSON.stringify({id: bookId})
-        })
-        .then(r => {
-            if (r.ok) {
-                buttonElement.textContent = 'Remove from Watchlist';
-                buttonElement.onclick = () => removeFromWatchlist(bookId, buttonElement);
-                alert('Book added to watchlist!');
-            } else {
-                r.json().then(d => alert('Failed: ' + (d.error || 'Unknown error'))).catch(() => alert('Failed to add to watchlist'));
-            }
-        })
-        .catch(() => alert('Error adding to watchlist'));
+        setWatchlist(bookId, buttonElement || document.getElementById('watchlist-btn'), true);
     }
 
     function removeFromWatchlist(bookId = {{ book.id }}, buttonElement = null) {
-        if (!buttonElement) buttonElement = document.getElementById('watchlist-btn');
-        fetch('/books/watchlist/', {
-            method: 'DELETE',
-            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
-            body: JSON.stringify({id: bookId})
-        })
-        .then(r => {
-            if (r.ok) {
-                buttonElement.textContent = 'Add to Watchlist';
-                buttonElement.onclick = () => addToWatchlist(bookId, buttonElement);
-                alert('Book removed from watchlist!');
-            } else {
-                alert('Failed to remove from watchlist');
-            }
-        })
-        .catch(() => alert('Error removing from watchlist'));
+        setWatchlist(bookId, buttonElement || document.getElementById('watchlist-btn'), false);
+    }
+
+    function setWatchlist(bookId, buttonElement, add) {
+        elWatchlist(buttonElement, {
+            url: '/books/watchlist/', id: bookId, add,
+            onState: inList => {
+                buttonElement.onclick = () => (inList ? removeFromWatchlist : addToWatchlist)(bookId, buttonElement);
+            },
+        });
     }
 
     document.addEventListener('DOMContentLoaded', function() {

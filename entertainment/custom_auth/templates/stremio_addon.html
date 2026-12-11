@@ -426,10 +426,10 @@
                 addonUrlInput.setSelectionRange(0, 99999);
                 
                 navigator.clipboard.writeText(addonUrlInput.value).then(function() {
-                    alert('Addon URL copied to clipboard!');
+                    elToast('Addon URL copied');
                 }).catch(function() {
                     document.execCommand('copy');
-                    alert('Addon URL copied to clipboard!');
+                    elToast('Addon URL copied');
                 });
             });
         }
@@ -443,10 +443,10 @@
                 apiKeyInput.setSelectionRange(0, 99999);
                 
                 navigator.clipboard.writeText(apiKeyInput.value).then(function() {
-                    alert('API key copied to clipboard!');
+                    elToast('API key copied');
                 }).catch(function() {
                     document.execCommand('copy');
-                    alert('API key copied to clipboard!');
+                    elToast('API key copied');
                 });
             });
         }
