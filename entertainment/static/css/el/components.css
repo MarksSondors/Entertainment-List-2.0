@@ -1377,7 +1377,10 @@
   cursor: pointer;
 }
 
-.el-tab[aria-selected="true"] {
+/* a tab can be a link to another page; aria-current marks the one you're on */
+a.el-tab { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+.el-tab:is([aria-selected="true"], [aria-current="page"]) {
   position: relative;
   z-index: 2;
   height: 35px;                 /* 30 + the 3px others sit lower + 2px over the panel's edge */
@@ -1822,7 +1825,7 @@
   .ca-menu { min-width: 220px; }
   .ca-menu .ca-menu-item { min-height: 44px; font-size: 15px; }
   .el-tab { height: 36px; }
-  .el-tab[aria-selected="true"] { height: 41px; }
+  .el-tab:is([aria-selected="true"], [aria-current="page"]) { height: 41px; }
 }
 
 /* ---------- Dialog: a window over a dimmed page; a bottom sheet on phones ----------
@@ -2837,13 +2840,16 @@ button:is(.el-btn, .el-combo, .el-link-button, .el-search-jump, .el-tab, .ca-sho
 
 /* section headings */
 .el-pf-h,
-.el-set-h { display: flex; align-items: baseline; gap: 6px; margin: 16px 0 6px; font-size: 14px; font-weight: 700; line-height: 18px; }
+.el-set-h,
+.el-st-h { display: flex; align-items: baseline; gap: 6px; margin: 16px 0 6px; font-size: 14px; font-weight: 700; line-height: 18px; }
 .el-pf-h .el-pf-n { color: var(--el-muted); }
-.el-pf-h-link { display: inline-flex; align-items: center; min-height: 32px; margin: -7px 0 -7px auto; padding: 0 2px 0 12px; font-size: 13px; font-weight: 400; color: var(--el-link); }
+.el-pf-h-link,
+.el-st-h-link { display: inline-flex; align-items: center; min-height: 32px; margin: -7px 0 -7px auto; padding: 0 2px 0 12px; font-size: 13px; font-weight: 400; color: var(--el-link); }
 
 /* wells: lists and shelves */
 .el-pf-well,
-.el-pf-list {
+.el-pf-list,
+.el-st-well {
   color: var(--el-well-text);
   background-color: var(--el-well);
   border: 1px solid var(--el-shadow);
@@ -3076,6 +3082,142 @@ a.el-pf-row:focus-visible,
 
 @media (min-width: 768px) {
   .el-set-page { padding: 20px 20px 12px; }
+}
+
+/* ---------- Statistics (custom_auth/templates/statistics_page.html, templates/stats/, js/el-tabs.js) ----------
+   One window: a tab per media type (links, ?media=), the period as a row of push buttons
+   (?year=), then sections under the profile's headings. Bars are SVG rects the server sizes in
+   percent; lists are rows in a well: name, bar, then two numbers. Tables of more than nine rows
+   show eight and a "Show all". 1024px and up: the sections flow into two columns. */
+.el-st-page { max-width: 760px; margin: 0 auto; padding: 12px 10px 0; }
+.el-st { width: 100%; background-color: var(--el-face); color: var(--el-text); }
+.el-st h1.title-bar-text { margin: 0; line-height: inherit; }
+.el-st .window-body.el-st-body { margin: 0; padding: 8px; }
+.el-st :is(p, dl, dd) { margin: 0; }
+.el-st-tabs .el-tab { flex: 1 1 0; }
+.el-st .el-st-panel { padding: 10px 8px 12px; }
+.el-st-sec { min-width: 0; }
+.el-st-sec .el-tab-panel { padding: 6px; }
+.el-st-sec > .el-tabs { margin-top: 2px; }
+
+/* the period: push buttons; the chosen one is pressed in */
+.el-st-years { display: flex; gap: 4px; margin: -2px -2px 10px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+.el-st-year {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--el-text);
+  text-decoration: none;
+  background: var(--el-face);
+  box-shadow: inset -1px -1px 0 var(--el-edge), inset 1px 1px 0 var(--el-highlight),
+              inset -2px -2px 0 var(--el-shadow), inset 2px 2px 0 var(--el-face-light);
+}
+.el-st-year[aria-current="page"] {
+  font-weight: 700;
+  background: var(--el-face-light);
+  box-shadow: inset 1px 1px 0 var(--el-edge), inset -1px -1px 0 var(--el-highlight),
+              inset 2px 2px 0 var(--el-shadow), inset -2px -2px 0 var(--el-face-light);
+}
+.el-st-year:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -5px; }
+
+/* totals: sunken status-bar fields, the number over its label */
+.el-st-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 4px; }
+.el-st-fact {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 6px 5px;
+  box-shadow: inset 1px 1px 0 var(--el-shadow), inset -1px -1px 0 var(--el-highlight);
+}
+.el-st-fact dd { order: 1; font-size: 18px; font-weight: 700; line-height: 22px; }
+.el-st-fact dt { order: 2; font-size: 12px; line-height: 15px; color: var(--el-muted); }
+.el-st-vs { order: 3; font-size: 11px; line-height: 14px; color: var(--el-muted); white-space: nowrap; }
+
+.el-st-h .el-st-n { font-weight: 400; color: var(--el-muted); }
+.el-st .el-st-sub { margin: 10px 0 4px; font-size: 12px; font-weight: 700; line-height: 16px; }
+.el-st-line { margin-bottom: 6px; font-size: 13px; line-height: 18px; }
+.el-st .el-st-hint { margin-top: 6px; font-size: 12px; line-height: 16px; color: var(--el-muted); }
+.el-st-none,
+.el-st-empty { padding: 14px 10px; font-size: 13px; text-align: center; }
+.el-st-none { margin-top: 12px; color: var(--el-well-text); background: var(--el-well); box-shadow: inset 1px 1px 0 var(--el-shadow), inset -1px -1px 0 var(--el-highlight); }
+
+/* list rows: name, bar, two numbers; the whole row is the link */
+.el-st-rows { margin: 0; padding: 0; list-style: none; }
+.el-st-rows > li + li { border-top: 1px solid var(--el-face-light); }
+.el-st-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(36px, 28%) 44px 36px;   /* px: the 12px head row lines up with 13px rows */
+  align-items: center;
+  column-gap: 8px;
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 13px;
+  line-height: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.el-st .el-st-head { min-height: 0; padding-top: 4px; padding-bottom: 3px; font-size: 12px; color: var(--el-muted); border-bottom: 1px solid var(--el-face-light); }
+.el-st-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.el-st-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.el-st-date { font-size: 12px; color: var(--el-muted); white-space: nowrap; }
+.el-st-bar { display: block; width: 100%; height: 10px; }
+.el-st-bar rect,
+.el-st-col rect { fill: var(--el-selection); }
+a.el-st-row:hover,
+a.el-st-row:focus-visible { color: #ffffff; background-color: var(--el-selection); outline: none; }
+:is(a.el-st-row:hover, a.el-st-row:focus-visible) .el-st-bar rect { fill: #ffffff; }
+:is(a.el-st-row:hover, a.el-st-row:focus-visible) .el-st-date { color: #ffffff; }
+.el-st-nobar { grid-template-columns: minmax(0, 1fr) 44px 36px; }
+.el-st-imdb { grid-template-columns: minmax(0, 1fr) 32px 36px 40px; }
+.el-st-title { grid-template-columns: minmax(0, 1fr) auto 32px; }
+
+.el-st-more > summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--el-link);
+  list-style: none;
+  cursor: pointer;
+  border-top: 1px solid var(--el-face-light);
+}
+.el-st-more > summary::-webkit-details-marker { display: none; }
+.el-st-more[open] > summary { display: none; }
+.el-st-more > ol { border-top: 1px solid var(--el-face-light); }
+
+/* column charts: months, or the ten ratings with their counts on top */
+.el-st-chart { padding: 10px 6px 4px; }
+.el-st-cols { display: flex; gap: 1px; height: 96px; }
+.el-st-cols.has-values { gap: 4px; }
+.el-st-col { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; }
+.el-st-col svg { display: block; flex: 1 1 0; width: 100%; min-height: 0; box-shadow: inset 0 -1px 0 var(--el-shadow); }
+.el-st-col text { font-size: 11px; fill: var(--el-well-text); text-anchor: middle; }
+.el-st-col svg { overflow: visible; }
+.el-st-col i { font-size: 11px; font-style: normal; font-weight: 400; line-height: 14px; color: var(--el-muted); text-align: center; white-space: nowrap; }
+.el-st-col i { flex: none; height: 14px; margin-top: 2px; }   /* a label too wide for its column starts at it and runs right */
+
+@media (pointer: coarse) {
+  .el-st-year { min-height: 40px; padding: 0 12px; }
+  .el-st-row { min-height: 40px; }
+  .el-st .el-st-head { min-height: 0; }
+  .el-st-more > summary { min-height: 40px; }
+}
+
+@media (min-width: 768px) {
+  .el-st-page { padding: 20px 20px 12px; }
+}
+
+@media (min-width: 1024px) {
+  .el-st-page { max-width: 1120px; }
+  .el-st .el-st-panel { padding: 12px 14px 16px; }
+  .el-st-sum { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .el-st-grid { column-count: 2; column-gap: 24px; }
+  .el-st-grid > * { break-inside: avoid; }
+  .el-st-cols { height: 120px; }
 }
 
 /* ---------- Discover's windows (keep this block last) ----------

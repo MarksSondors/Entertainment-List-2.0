@@ -1,0 +1,15 @@
+{% load l10n %}{# Bar list: rows of {name, count, note, aria, url?, pct?}. h1/h2 head the two number columns; nobar=1 leaves the bar cell empty. #}
+<div class="el-st-well">
+  <p class="el-st-row el-st-head{% if nobar %} el-st-nobar{% endif %}" aria-hidden="true"><span></span>{% if not nobar %}<span></span>{% endif %}<span class="el-st-num">{{ h1 }}</span><span class="el-st-num">{{ h2 }}</span></p>
+  <ol class="el-st-rows">
+    {% for r in rows %}{% include 'stats/_row.html' %}{% endfor %}
+  </ol>
+  {% if rest %}
+  <details class="el-st-more">
+    <summary>Show all {{ total }}</summary>
+    <ol class="el-st-rows" start="{{ rows|length|add:1 }}">
+      {% for r in rest %}{% include 'stats/_row.html' %}{% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+</div>

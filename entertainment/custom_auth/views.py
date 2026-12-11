@@ -3253,13 +3253,26 @@ def api_people_by_category(request):
 def statistics_page(request):
     from .services.statistics import get_all_stats
 
-    stats_data = get_all_stats(request.user)
-
-    context = {
+    tabs = get_all_stats(request.user)['tabs']
+    tab = next((t for t in tabs if t['key'] == request.GET.get('media')), tabs[0] if tabs else None)
+    year = request.GET.get('year', '')
+    period = None
+    if tab:
+        if year not in tab['slices'] or year == 'all':
+            year = ''
+        period = tab['slices'][year or 'all']
+    # a tab link keeps the chosen year when that tab has it
+    links = [
+        {'key': t['key'], 'label': t['label'], 'year': year if year in t['slices'] else ''}
+        for t in tabs
+    ]
+    return render(request, 'statistics_page.html', {
         'page_title': 'Statistics',
-        'stats_data': stats_data,
-    }
-    return render(request, 'statistics_page.html', context)
+        'tabs': links,
+        'tab': tab,
+        'year': year,
+        'period': period,
+    })
 
 @login_required
 def settings_page(request):

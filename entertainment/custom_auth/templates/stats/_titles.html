@@ -1,0 +1,4 @@
+{# Title list: rows of {name, url, rating, date}; dates=1 adds the rating date. #}
+<ol class="el-st-well el-st-rows">
+  {% for t in rows %}<li><a class="el-st-row el-st-title" href="{{ t.url }}"><span class="el-st-name">{{ t.name }}</span>{% if dates %}<span class="el-st-date">{{ t.date|date:"j M Y" }}</span>{% else %}<span></span>{% endif %}<span class="el-st-num el-st-score">{{ t.rating }}</span></a></li>{% endfor %}
+</ol>

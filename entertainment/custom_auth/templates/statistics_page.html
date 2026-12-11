@@ -1,1351 +1,159 @@
 {% extends 'components/base.html' %}
 {% load static %}
-
 {% block title %}Statistics | Entertainment List{% endblock %}
+{% block body_class %}el-page-stats{% endblock %}
 
 {% block content %}
-<style>
-/* Theme-adaptive CSS variables (matching movie_page pattern) */
-:root {
-    --bg-color: #c0c0c0;
-    --text-color: #000;
-    --text-muted: #666;
-    --border-dark: #808080;
-    --border-light: #dfdfdf;
-    --window-bg: #c0c0c0;
-    --button-bg: #c0c0c0;
-    --button-text: #000;
-    --button-hover: #e0e0e0;
-    --shadow-color: rgba(0,0,0,0.25);
-}
+{# Data: custom_auth/services/statistics.py (cached per user). Styles: .el-st-* in static/css/el/components.css. #}
+{# Tabs and years are links (?media=&year=); bars are SVG rects sized in percent, so there is no chart library. #}
+{# Script: js/el-tabs.js for the small tab strips (people, IMDb, keywords). Partials: templates/stats/. #}
+<div class="el-st-page">
+  <section class="window el-st" aria-labelledby="stTitle">
+    <div class="title-bar"><h1 class="title-bar-text" id="stTitle">Statistics</h1></div>
+    <div class="window-body el-st-body">
+{% if not tab %}
+      <p class="el-st-none">Nothing to count yet. Rate a film, show, game or book and it shows up here.</p>
+{% else %}{% with p=period many=tab.many %}
+      <nav class="el-tabs el-st-tabs" aria-label="Media type">
+        {% for t in tabs %}<a class="el-tab" href="?media={{ t.key }}{% if t.year %}&amp;year={{ t.year }}{% endif %}"{% if t.key == tab.key %} aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
+      </nav>
+      <div class="el-tab-panel el-st-panel">
+        <nav class="el-st-years" aria-label="Period">
+          <a class="el-st-year" href="?media={{ tab.key }}"{% if not year %} aria-current="page"{% endif %}>All time</a>
+          {% for y in tab.years %}<a class="el-st-year" href="?media={{ tab.key }}&amp;year={{ y }}"{% if year == y|stringformat:"s" %} aria-current="page"{% endif %}>{{ y }}</a>{% endfor %}
+        </nav>
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg-color: #383838;
-        --text-color: #ffffff;
-        --text-muted: #b0b0b0;
-        --border-dark: #2a2a2a;
-        --border-light: #505050;
-        --window-bg: #404040;
-        --button-bg: #505050;
-        --button-text: #ffffff;
-        --button-hover: #606060;
-        --shadow-color: rgba(0,0,0,0.5);
-    }
-}
+        <dl class="el-st-sum">
+          <div class="el-st-fact"><dt>{{ many|capfirst }}</dt><dd>{{ p.titles }}</dd>{% if p.vs %}<span class="el-st-vs">{{ p.vs.titles }} vs {{ p.vs.year }}</span>{% endif %}</div>
+          {% if p.hours is not None %}<div class="el-st-fact"><dt>Hours</dt><dd>{{ p.hours }}</dd>{% if p.vs.hours %}<span class="el-st-vs">{{ p.vs.hours }} vs {{ p.vs.year }}</span>{% endif %}</div>{% endif %}
+          {% if p.avg is not None %}<div class="el-st-fact"><dt>Average</dt><dd>{{ p.avg|floatformat:1 }}</dd>{% if p.vs.avg %}<span class="el-st-vs">{{ p.vs.avg }} vs {{ p.vs.year }}</span>{% endif %}</div>{% endif %}
+          {% if not year %}<div class="el-st-fact"><dt>Watchlist</dt><dd>{{ tab.watchlist.now }}</dd></div>{% endif %}
+        </dl>
+        {% if tab.key == 'tvshows' %}<p class="el-st-hint">Each show counts once; its season ratings are averaged. Hours come from the episodes you marked watched.</p>
+        {% elif p.runtime_missing %}<p class="el-st-hint">Hours leave out {{ p.runtime_missing }} {{ many }} with no runtime.</p>{% endif %}
 
-/* Window styling */
-.window {
-    border: 2px outset var(--bg-color);
-    background-color: var(--bg-color);
-    font-family: 'MS Sans Serif', sans-serif;
-    box-shadow: 2px 2px 4px var(--shadow-color);
-    margin-bottom: 20px;
-}
+        {% if p.monthly_peak %}{% if not p.few or tab.key == 'tvshows' %}
+        <section class="el-st-sec el-st-wide" aria-labelledby="stMonthly">
+          <h2 class="el-st-h" id="stMonthly">{% if tab.key == 'tvshows' %}Hours watched per month{% else %}{{ many|capfirst }} rated per month{% endif %}</h2>
+          {% include 'stats/_cols.html' with cols=p.monthly aria=p.monthly_aria %}
+          <p class="el-st-hint">{{ p.monthly_aria }}.{% if p.tv.bulk_episodes %} Leaves out {{ p.tv.bulk_episodes }} episodes logged in one go on {% for d in p.tv.bulk_days %}{{ d|date:"j M Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
+        </section>
+        {% endif %}{% endif %}
 
-@media (prefers-color-scheme: dark) {
-    .title-bar {
-        background: linear-gradient(90deg, var(--win98-dark), var(--win98-light));
-    }
-}
+        <div class="el-st-grid">
+        {% if p.tv.episodes %}
+        <section class="el-st-sec" aria-labelledby="stEps">
+          <h2 class="el-st-h" id="stEps">Episodes <span class="el-st-n">{{ p.tv.episodes }}</span></h2>
+          {% if p.tv.streak %}<p class="el-st-line">Longest streak: {{ p.tv.streak.days }} day{{ p.tv.streak.days|pluralize }} in a row{% if p.tv.streak.days > 1 %}, {{ p.tv.streak.start|date:"j M" }} to {{ p.tv.streak.end|date:"j M Y" }}{% endif %}.</p>{% endif %}
+          {% if p.tv.bulk_episodes %}<p class="el-st-hint">Includes {{ p.tv.bulk_episodes }} logged in one go; the streak doesn't.</p>{% endif %}
+          <h3 class="el-st-sub">Most watched</h3>
+          {% include 'stats/_rows.html' with rows=p.tv.shows.head rest=p.tv.shows.rest total=p.tv.shows.total h1="Hours" h2="Eps" %}
+        </section>
+        {% endif %}
 
-.window-body {
-    background-color: var(--window-bg);
-    color: var(--text-color);
-    padding: 12px;
-}
+        {% if p.few %}
+        <section class="el-st-sec" aria-labelledby="stFew">
+          <h2 class="el-st-h" id="stFew">Rated{% if year %} in {{ year }}{% endif %} <span class="el-st-n">{{ p.titles }}</span></h2>
+          {% include 'stats/_titles.html' with rows=p.few dates=1 %}
+          <p class="el-st-hint">Charts start at 5 {{ many }}.</p>
+        </section>
+        {% elif not p.titles %}
+        <p class="el-st-none">No {{ many }} rated{% if year %} in {{ year }}{% endif %}.</p>
+        {% else %}
 
-/* ── Stats Page Layout ── */
-.stats-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 20px;
-}
+        {% if p.highlights %}
+        <section class="el-st-sec" aria-labelledby="stBest">
+          <h2 class="el-st-h" id="stBest">{{ year }} highlights</h2>
+          <h3 class="el-st-sub">Best</h3>
+          {% include 'stats/_titles.html' with rows=p.highlights.best %}
+          {% if p.highlights.low %}<h3 class="el-st-sub">Lowest</h3>
+          {% include 'stats/_titles.html' with rows=p.highlights.low %}{% endif %}
+          {% if p.highlights.new_people or p.highlights.new_countries %}<p class="el-st-line">New to you:{% if p.highlights.new_people %} {{ p.highlights.new_people }} {{ p.highlights.new_people_label }}{% endif %}{% if p.highlights.new_countries %}{% if p.highlights.new_people %};{% endif %} {{ many }} from {{ p.highlights.new_countries|join:", " }}{% endif %}.</p>{% endif %}
+        </section>
+        {% endif %}
 
-/* ── Win98 Tab Strip ── */
-.stats-tabs {
-    display: flex;
-    gap: 0;
-    margin-bottom: 10px;
-    overflow-x: auto;
-    padding: 2px;
-}
+        <section class="el-st-sec" aria-labelledby="stDist">
+          <h2 class="el-st-h" id="stDist">Your ratings</h2>
+          {% include 'stats/_cols.html' with cols=p.distribution values=1 aria=p.distribution_aria %}
+        </section>
 
-.stats-tab {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 16px;
-    border: 2px outset var(--bg-color);
-    background: var(--bg-color);
-    color: var(--text-color);
-    font-family: 'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif;
-    font-size: 13px;
-    cursor: pointer;
-    margin-right: 2px;
-    flex-shrink: 0;
-}
+        {% if p.imdb %}
+        <section class="el-st-sec" aria-labelledby="stImdb">
+          <h2 class="el-st-h" id="stImdb">You vs IMDb</h2>
+          <p class="el-st-line">{{ p.imdb.compared }} of these {{ many }} have an IMDb rating. On average you rate {{ p.imdb.mean_text }} IMDb; {{ p.imdb.close }} are within a point.</p>
+          <div class="el-tabs" role="tablist" aria-label="Compared with IMDb" data-tabs>
+            <button type="button" class="el-tab" role="tab" id="stImdbHiTab" aria-controls="stImdbHi" aria-selected="true">You rate higher</button>
+            <button type="button" class="el-tab" role="tab" id="stImdbLoTab" aria-controls="stImdbLo" aria-selected="false" tabindex="-1">You rate lower</button>
+          </div>
+          <div class="el-tab-panel" role="tabpanel" id="stImdbHi" aria-labelledby="stImdbHiTab">{% include 'stats/_imdb.html' with rows=p.imdb.higher %}</div>
+          <div class="el-tab-panel" role="tabpanel" id="stImdbLo" aria-labelledby="stImdbLoTab" hidden>{% include 'stats/_imdb.html' with rows=p.imdb.lower %}</div>
+        </section>
+        {% endif %}
 
-.stats-tab:hover {
-    background: var(--button-hover);
-}
+        {% if p.genres.total %}
+        <section class="el-st-sec" aria-labelledby="stGenres">
+          <h2 class="el-st-h" id="stGenres">Genres</h2>
+          {% include 'stats/_rows.html' with rows=p.genres.head rest=p.genres.rest total=p.genres.total h1=many|capfirst h2="Avg" %}
+        </section>
+        {% endif %}
 
-.stats-tab.active {
-    border-style: inset;
-    background: var(--window-bg);
-    font-weight: bold;
-}
+        {% if p.decades %}
+        <section class="el-st-sec" aria-labelledby="stDecades">
+          <h2 class="el-st-h" id="stDecades">Decades</h2>
+          {% include 'stats/_rows.html' with rows=p.decades h1=many|capfirst h2="Avg" %}
+        </section>
+        {% endif %}
 
-.stats-tab .win98-icon {
-    width: 16px;
-    height: 16px;
-    image-rendering: pixelated;
-}
+        {% if p.countries.total %}
+        <section class="el-st-sec" aria-labelledby="stCountries">
+          <h2 class="el-st-h" id="stCountries">Countries</h2>
+          {% include 'stats/_rows.html' with rows=p.countries.head rest=p.countries.rest total=p.countries.total h1=many|capfirst h2="Avg" %}
+        </section>
+        {% endif %}
 
-/* ── Controls Row ── */
-.stats-controls {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 16px;
-}
+        {% for g in p.people %}
+        <section class="el-st-sec" aria-labelledby="st-{{ g.role }}">
+          <h2 class="el-st-h" id="st-{{ g.role }}">{{ g.heading }}</h2>
+          {% if g.by_rating %}
+          <div class="el-tabs" role="tablist" aria-label="{{ g.heading }}" data-tabs>
+            <button type="button" class="el-tab" role="tab" id="st-{{ g.role }}-nTab" aria-controls="st-{{ g.role }}-n" aria-selected="true">Most {{ many }}</button>
+            <button type="button" class="el-tab" role="tab" id="st-{{ g.role }}-rTab" aria-controls="st-{{ g.role }}-r" aria-selected="false" tabindex="-1">Highest rated</button>
+          </div>
+          <div class="el-tab-panel" role="tabpanel" id="st-{{ g.role }}-n" aria-labelledby="st-{{ g.role }}-nTab">{% include 'stats/_rows.html' with rows=g.by_count h1=many|capfirst h2="Avg" %}</div>
+          <div class="el-tab-panel" role="tabpanel" id="st-{{ g.role }}-r" aria-labelledby="st-{{ g.role }}-rTab" hidden>{% include 'stats/_rows.html' with rows=g.by_rating h1=many|capfirst h2="Avg" nobar=1 %}<p class="el-st-hint">People with 3 or more of your {{ many }}.</p></div>
+          {% else %}
+          {% include 'stats/_rows.html' with rows=g.by_count h1=many|capfirst h2="Avg" %}
+          {% endif %}
+        </section>
+        {% endfor %}
 
-.year-filter {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
+        {% if p.keywords %}
+        <section class="el-st-sec" aria-labelledby="stKw">
+          <h2 class="el-st-h" id="stKw">Keywords</h2>
+          <div class="el-tabs" role="tablist" aria-label="Keywords" data-tabs>
+            <button type="button" class="el-tab" role="tab" id="stKwHiTab" aria-controls="stKwHi" aria-selected="true">Rated highest</button>
+            <button type="button" class="el-tab" role="tab" id="stKwLoTab" aria-controls="stKwLo" aria-selected="false" tabindex="-1">Rated lowest</button>
+          </div>
+          <div class="el-tab-panel" role="tabpanel" id="stKwHi" aria-labelledby="stKwHiTab">{% include 'stats/_rows.html' with rows=p.keywords.high h1=many|capfirst h2="Avg" nobar=1 %}</div>
+          <div class="el-tab-panel" role="tabpanel" id="stKwLo" aria-labelledby="stKwLoTab" hidden>{% include 'stats/_rows.html' with rows=p.keywords.low h1=many|capfirst h2="Avg" nobar=1 %}</div>
+          <p class="el-st-hint">TMDB keywords on 8 or more of your {{ many }}.</p>
+        </section>
+        {% endif %}
+        {% endif %}
 
-.year-filter .win98-icon {
-    width: 16px;
-    height: 16px;
-    image-rendering: pixelated;
-}
-
-.year-filter select {
-    font-family: 'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif;
-    font-size: 12px;
-    min-width: 120px;
-}
-
-.stats-total {
-    font-size: 12px;
-    color: var(--text-muted);
-    padding: 4px 10px;
-    border: 1px inset var(--bg-color);
-    background: var(--window-bg);
-}
-
-/* ── Chart Grid ── */
-.stats-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-}
-.stats-grid > .window { min-width: 0; }
-.stats-container { font-variant-numeric: tabular-nums; padding-bottom: 90px; }
-.stats-container button:focus-visible, .stats-container a:focus-visible,
-.stats-container select:focus-visible { outline: 2px solid #008080; outline-offset: 3px; }
-.stats-note { color: var(--text-muted); font-size: 12px; line-height: 1.6; max-width: 80ch; }
-.stats-summary { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)) !important; }
-.stats-error { padding: 12px; border: 2px inset var(--bg-color); margin-bottom: 12px; }
-.stats-error[hidden] { display: none; }
-.director-name { overflow-wrap: anywhere; }
-.chart-container { min-width: 0; }
-@media (max-width: 600px) {
-    .stats-container { padding: 6px 6px 90px; }
-    .stats-container > .window > .window-body { padding: 8px; }
-    .summary-card { padding: 10px; gap: 8px; }
-    .summary-card .win98-icon { width: 24px; height: 24px; }
-    .stats-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px; }
-    .stats-grid { gap: 10px; }
-    .stats-status-bar { flex-wrap: wrap; gap: 4px; }
-}
-@media (prefers-color-scheme: dark) {
-    .top-directors-list .director-rating { color: #70d5ce; }
-    .stats-container select { color: var(--text-color); background-color: var(--window-bg); }
-}
-
-@media (max-width: 768px) {
-    .stats-grid {
-        grid-template-columns: 1fr;
-    }
-    .stats-controls {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-}
-
-.stats-grid .window {
-    margin-bottom: 0;
-    box-shadow: none;
-    border: 2px solid var(--border-dark);
-    border-right-color: var(--border-light);
-    border-bottom-color: var(--border-light);
-}
-
-.stats-grid .window .window-body {
-    padding: 8px;
-    min-height: 300px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.stats-grid .title-bar {
-    min-height: 20px;
-    height: 22px;
-}
-
-.stats-grid .title-bar-text {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-}
-
-.stats-grid .title-bar-text .win98-icon {
-    width: 14px;
-    height: 14px;
-    image-rendering: pixelated;
-}
-
-.chart-container {
-    width: 100%;
-    height: 100%;
-    min-height: 280px;
-}
-
-/* ── Summary Cards ── */
-.stats-summary {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    margin-bottom: 16px;
-}
-
-@media (max-width: 768px) {
-    .stats-summary {
-        grid-template-columns: 1fr;
-    }
-}
-
-.summary-card {
-    border: 2px inset var(--bg-color);
-    background: var(--window-bg);
-    padding: 12px 16px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.summary-card .win98-icon {
-    width: 32px;
-    height: 32px;
-    image-rendering: pixelated;
-    flex-shrink: 0;
-}
-
-.summary-card .summary-info {
-    display: flex;
-    flex-direction: column;
-}
-
-.summary-card .summary-value {
-    font-size: 20px;
-    font-weight: bold;
-    color: var(--text-color);
-    font-family: 'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif;
-    line-height: 1.2;
-}
-
-.summary-card .summary-label {
-    font-size: 11px;
-    color: var(--text-muted);
-    font-family: 'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif;
-}
-
-/* ── Top Directors List ── */
-.top-directors-list {
-    width: 100%;
-    font-family: 'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif;
-    font-size: 12px;
-}
-
-.top-directors-list .director-row {
-    display: flex;
-    align-items: center;
-    padding: 4px 8px;
-    border-bottom: 1px solid var(--border-dark);
-    gap: 8px;
-}
-
-.top-directors-list .director-row:last-child {
-    border-bottom: none;
-}
-
-.top-directors-list .director-rank {
-    width: 20px;
-    text-align: center;
-    color: var(--text-muted);
-    font-weight: bold;
-    flex-shrink: 0;
-}
-
-.top-directors-list .director-name {
-    flex: 1;
-    color: var(--text-color);
-}
-
-.top-directors-list .director-count {
-    color: var(--text-muted);
-    font-size: 11px;
-    flex-shrink: 0;
-}
-
-.top-directors-list .director-rating {
-    color: var(--el-accent-text);
-    font-weight: bold;
-    white-space: nowrap;
-    text-align: right;
-    flex-shrink: 0;
-}
-
-/* ── Full-width chart ── */
-.stats-grid .full-width {
-    grid-column: 1 / -1;
-}
-
-/* ── Empty State (Win98 Error Dialog) ── */
-.stats-empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    grid-column: 1 / -1;
-    padding: 40px 0;
-}
-
-.stats-empty-dialog {
-    max-width: 340px;
-    width: 100%;
-    box-shadow: 2px 2px 4px var(--shadow-color) !important;
-    border: 2px outset var(--bg-color) !important;
-}
-
-.stats-empty-dialog .window-body {
-    min-height: auto;
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 16px;
-}
-
-.stats-empty-dialog .win98-icon-large {
-    width: 32px;
-    height: 32px;
-    image-rendering: pixelated;
-    flex-shrink: 0;
-}
-
-.stats-empty-dialog p {
-    margin: 0;
-    font-size: 12px;
-    color: var(--text-color);
-    line-height: 1.5;
-}
-
-.stats-empty-dialog .dialog-buttons {
-    display: flex;
-    justify-content: center;
-    padding: 8px 16px 12px;
-    background: var(--window-bg);
-}
-
-.stats-empty-dialog .dialog-buttons button {
-    min-width: 75px;
-}
-
-/* ── Status Bar ── */
-.stats-status-bar {
-    border-top: 1px solid var(--border-dark);
-    background-color: var(--bg-color);
-    padding: 2px 4px;
-    font-size: 11px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.stats-status-bar .status-bar-field {
-    border: 1px inset var(--bg-color);
-    padding: 2px 6px;
-    background-color: var(--bg-color);
-    color: var(--text-color);
-}
-
-/* ── ApexCharts Theme Overrides ── */
-.apexcharts-tooltip {
-    border: 2px outset var(--bg-color) !important;
-    background: var(--window-bg) !important;
-    color: var(--text-color) !important;
-    border-radius: 0 !important;
-    box-shadow: 2px 2px 4px var(--shadow-color) !important;
-    font-family: 'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif !important;
-    font-size: 11px !important;
-}
-
-.apexcharts-tooltip-title {
-    background: var(--bg-color) !important;
-    border-bottom: 1px solid var(--border-dark) !important;
-    font-family: 'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif !important;
-    font-size: 11px !important;
-    color: var(--text-color) !important;
-}
-
-.apexcharts-xaxistooltip,
-.apexcharts-yaxistooltip {
-    border: 2px outset var(--bg-color) !important;
-    background: var(--window-bg) !important;
-    color: var(--text-color) !important;
-    border-radius: 0 !important;
-}
-
-.apexcharts-xaxistooltip:after,
-.apexcharts-xaxistooltip:before {
-    border-bottom-color: var(--window-bg) !important;
-}
-
-.apexcharts-menu {
-    border: 2px outset var(--bg-color) !important;
-    background: var(--window-bg) !important;
-    border-radius: 0 !important;
-}
-
-.apexcharts-menu-item:hover {
-    background: var(--button-hover) !important;
-}
-</style>
-
-<div class="stats-container">
-    <!-- Outer Window - wraps entire page -->
-    <div class="window">
-        <div class="title-bar">
-            <div class="title-bar-text">Statistics - {{ request.user.username }}</div>
-            <div class="title-bar-controls">
-                <button aria-label="Close" onclick="window.location.href='{% url 'profile_page' %}'"></button>
-            </div>
+        {% if not year and tab.watchlist.now %}
+        <section class="el-st-sec" aria-labelledby="stWl">
+          <h2 class="el-st-h" id="stWl">Watchlist <span class="el-st-n">{{ tab.watchlist.now }}</span><a class="el-st-h-link" href="/explorer/#/{{ tab.key }}/watchlist">Open</a></h2>
+          {% if tab.watchlist.wait_text %}<p class="el-st-line">{{ tab.watchlist.wait_text }}</p>{% endif %}
+          <h3 class="el-st-sub">How long they've been on it</h3>
+          {% include 'stats/_rows.html' with rows=tab.watchlist.ages h1=many|capfirst h2="" %}
+        </section>
+        {% endif %}
         </div>
-        <div class="window-body">
-            <!-- Tab strip -->
-            <p class="stats-note">Your ratings, habits and watch history across your library. Each title has equal weight; TV season and subgroup ratings are averaged per show.</p>
-            <div class="stats-tabs" aria-label="Media type">
-                <button class="stats-tab active" data-media="movies" onclick="switchTab('movies', this)">
-                    <img src="{% static 'images/win98/camera_vid.png' %}" alt="" class="win98-icon"> Movies
-                </button>
-                <button class="stats-tab" data-media="tvshows" onclick="switchTab('tvshows', this)">
-                    <img src="{% static 'images/win98/network_television.png' %}" alt="" class="win98-icon"> TV Shows
-                </button>
-                <button class="stats-tab" data-media="games" onclick="switchTab('games', this)">
-                    <img src="{% static 'images/win98/solitaire.png' %}" alt="" class="win98-icon"> Games
-                </button>
-                <button class="stats-tab" data-media="books" onclick="switchTab('books', this)">
-                    <img src="{% static 'images/win98/document.png' %}" alt="" class="win98-icon"> Books
-                </button>
-                <button class="stats-tab" data-media="music" onclick="switchTab('music', this)">
-                    <img src="{% static 'images/win98/cd_audio.png' %}" alt="" class="win98-icon"> Music
-                </button>
-            </div>
-
-            <!-- Controls row -->
-            <div class="stats-controls">
-                <span class="stats-total" id="total-reviews"></span>
-                <div class="year-filter">
-                    <img src="{% static 'images/win98/calendar.png' %}" alt="" class="win98-icon">
-                    <label for="year-select">Activity year</label>
-                    <select id="year-select" onchange="onYearChange()">
-                        <option value="all">All Time</option>
-                    </select>
-                </div>
-            </div>
-            <p class="stats-note" id="period-note"></p>
-            <div class="stats-error" id="stats-error" role="alert" hidden>Charts couldn't load. Your summary is still available. <button type="button" onclick="location.reload()">Reload page</button></div>
-
-            <!-- Summary cards -->
-            <div class="stats-summary" id="stats-summary">
-                <div class="summary-card">
-                    <img src="{% static 'images/win98/star-in-win-98 style.png' %}" alt="" class="win98-icon">
-                    <div class="summary-info">
-                        <span class="summary-value" id="summary-total">0</span>
-                        <span class="summary-label">Total Rated</span>
-                    </div>
-                </div>
-                <div class="summary-card" id="summary-hours-card">
-                    <img src="{% static 'images/win98/clock.png' %}" alt="" class="win98-icon">
-                    <div class="summary-info">
-                        <span class="summary-value" id="summary-hours">0</span>
-                        <span class="summary-label" id="summary-hours-label">Runtime hours</span>
-                    </div>
-                </div>
-                <div class="summary-card">
-                    <img src="{% static 'images/win98/calendar.png' %}" alt="" class="win98-icon">
-                    <div class="summary-info">
-                        <span class="summary-value" id="summary-days">0</span>
-                        <span class="summary-label">Days with ratings</span>
-                    </div>
-                </div>
-                <div class="summary-card">
-                    <img src="{% static 'images/win98/directory_open.png' %}" alt="" class="win98-icon">
-                    <div class="summary-info">
-                        <span class="summary-value" id="summary-watchlist">0</span>
-                        <span class="summary-label">On watchlist now</span>
-                    </div>
-                </div>
-                <div class="summary-card">
-                    <img src="{% static 'images/win98/favorites.png' %}" alt="" class="win98-icon">
-                    <div class="summary-info">
-                        <span class="summary-value" id="summary-avg">0</span>
-                        <span class="summary-label">Avg Rating</span>
-                    </div>
-                </div>
-            </div>
-            <p class="stats-note" id="runtime-note"></p>
-
-            <!-- Chart panels grid -->
-            <div class="stats-grid" id="stats-grid">
-                <section class="window full-width">
-                    <div class="title-bar"><div class="title-bar-text">Rating activity by month</div></div>
-                    <div class="window-body"><div id="chart-activity" class="chart-container" role="img" aria-label="Monthly rating activity"></div></div>
-                </section>
-                <!-- Rating Distribution -->
-                <div class="window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/star-in-win-98 style.png' %}" alt="" class="win98-icon">
-                            Rating Distribution
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="chart-rating-dist" class="chart-container"></div>
-                    </div>
-                </div>
-
-                <!-- Ratings Over Time -->
-                <div class="window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/notepad_file.png' %}" alt="" class="win98-icon">
-                            Ratings Over Time
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="chart-ratings-time" class="chart-container"></div>
-                    </div>
-                </div>
-
-                <!-- Release Years -->
-                <div class="window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/calendar.png' %}" alt="" class="win98-icon">
-                            Release Years
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="chart-release-years" class="chart-container"></div>
-                    </div>
-                </div>
-
-                <!-- Average Rating by Release Year -->
-                <div class="window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/calendar.png' %}" alt="" class="win98-icon">
-                            Avg Rating by Release Year
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="chart-avg-year" class="chart-container"></div>
-                    </div>
-                </div>
-
-                <!-- Release Decades -->
-                <div class="window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/calendar.png' %}" alt="" class="win98-icon">
-                            Release Decades
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="chart-decades" class="chart-container"></div>
-                    </div>
-                </div>
-
-                <!-- Production Countries -->
-                <div class="window" id="panel-countries">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/world.png' %}" alt="" class="win98-icon">
-                            Production Countries
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="chart-countries" class="chart-container"></div>
-                    </div>
-                </div>
-
-                <!-- Rated per Genre -->
-                <div class="window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/directory_closed.png' %}" alt="" class="win98-icon">
-                            Rated per Genre
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="chart-genre-count" class="chart-container"></div>
-                    </div>
-                </div>
-
-                <!-- Average Rating per Genre -->
-                <div class="window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/directory_closed.png' %}" alt="" class="win98-icon">
-                            Avg Rating per Genre
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="chart-genre-avg" class="chart-container"></div>
-                    </div>
-                </div>
-
-                <!-- Watch Time by Month (Movies & TV only) -->
-                <div class="window full-width" id="watch-time-window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/clock.png' %}" alt="" class="win98-icon">
-                            Runtime &amp; watchlist activity by month
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="chart-watch-time" class="chart-container"></div>
-                    </div>
-                </div>
-
-                <!-- Top Directors by Count (Movies only) -->
-                <div class="window directors-panel" id="top-directors-window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/users.png' %}" alt="" class="win98-icon">
-                            Top Directors (Most Films)
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="top-directors-container" class="chart-container" style="min-height: auto;"></div>
-                    </div>
-                </div>
-
-                <!-- Top Directors by Rating (Movies only) -->
-                <div class="window directors-panel" id="top-directors-rating-window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/star-in-win-98 style.png' %}" alt="" class="win98-icon">
-                            Top Directors (By Rating)
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="top-directors-rating-container" class="chart-container" style="min-height: auto;"></div>
-                    </div>
-                </div>
-
-                <!-- Top Actors by Count (Movies & TV) -->
-                <div class="window actors-panel" id="top-actors-window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/users.png' %}" alt="" class="win98-icon">
-                            <span id="people-count-title">Top actors (most titles)</span>
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="top-actors-container" class="chart-container" style="min-height: auto;"></div>
-                    </div>
-                </div>
-
-                <!-- Top Actors by Rating (Movies & TV) -->
-                <div class="window actors-panel" id="top-actors-rating-window">
-                    <div class="title-bar">
-                        <div class="title-bar-text">
-                            <img src="{% static 'images/win98/star-in-win-98 style.png' %}" alt="" class="win98-icon">
-                            <span id="people-rating-title">Top actors (by rating, minimum 2 titles)</span>
-                        </div>
-                    </div>
-                    <div class="window-body">
-                        <div id="top-actors-rating-container" class="chart-container" style="min-height: auto;"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Status bar -->
-        <div class="stats-status-bar">
-            <div class="status-bar-field" id="status-bar-info">Ready</div>
-            <div class="status-bar-field" id="status-bar-count"></div>
-        </div>
+      </div>
+{% endwith %}{% endif %}
     </div>
+  </section>
 </div>
-
-<!-- Empty state template (hidden, cloned by JS) -->
-<template id="empty-state-template">
-    <div class="stats-empty-state">
-        <div class="window stats-empty-dialog">
-            <div class="title-bar">
-                <div class="title-bar-text">stats.exe</div>
-                <div class="title-bar-controls">
-                    <button aria-label="Close"></button>
-                </div>
-            </div>
-            <div class="window-body">
-                <img src="{% static 'images/win98/msg_error.png' %}" alt="" class="win98-icon-large">
-                <p>No activity for this media type and period.<br>Rate a title or choose another activity year.</p>
-            </div>
-            <div class="dialog-buttons">
-                <button onclick="window.location.href='{% url 'profile_page' %}'">OK</button>
-            </div>
-        </div>
-    </div>
-</template>
-
-<!-- ApexCharts CDN - pinned: the unpinned URL served whatever was latest, so any
-     upstream release could break the statistics page without a deploy. -->
-<script src="https://cdn.jsdelivr.net/npm/apexcharts@8.8.2/dist/apexcharts.min.js"
-        integrity="sha384-vlBhRJ2UidShUXkzmPFTFSJwyJmqeUD8bfFEVs/LfvyJl2tt7kl8/3FOmSB4myeZ"
-        crossorigin="anonymous"></script>
-{{ stats_data|json_script:"statistics-data" }}
-
-<script>
-(function() {
-    'use strict';
-
-    // ── Data from Django ──
-    const statsData = JSON.parse(document.getElementById('statistics-data').textContent);
-    const mediaLabels = { movies: 'Movies', tvshows: 'TV shows', games: 'Games', books: 'Books', music: 'Albums' };
-    const format = value => Number(value).toLocaleString();
-    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    })[char]);
-
-    function continuousMonths(months) {
-        const sorted = [...new Set(months)].sort();
-        const selectedYear = document.getElementById('year-select').value;
-        if (!sorted.length && selectedYear === 'all') return [];
-        const first = selectedYear === 'all' ? sorted[0] : `${selectedYear}-01`;
-        const last = selectedYear === 'all' ? sorted.at(-1) : `${selectedYear}-12`;
-        const result = [];
-        let [year, month] = first.split('-').map(Number);
-        while (`${year}-${String(month).padStart(2, '0')}` <= last) {
-            result.push(`${year}-${String(month).padStart(2, '0')}`);
-            month += 1;
-            if (month === 13) { month = 1; year += 1; }
-        }
-        return result;
-    }
-
-    // ── Theme detection ──
-    const isDark = window.matchMedia('(prefers-color-scheme: dark)');
-
-    function getColors() {
-        const dark = isDark.matches;
-        return {
-            text:       dark ? '#e0e0e0' : '#000000',
-            muted:      dark ? '#b0b0b0' : '#666666',
-            gridLine:   dark ? '#505050' : '#c0c0c0',
-            background: 'transparent',
-            // Win98 palette for series
-            palette: dark ? ['#70d5ce', '#8db6e8', '#ccc484', '#c8a1cf'] : ['#008080', '#000080', '#808000', '#800080'],
-            primary: dark ? '#70d5ce' : '#008080',
-        };
-    }
-
-    // ── Shared ApexCharts defaults ──
-    function baseOptions(overrides) {
-        const c = getColors();
-        return Object.assign({
-            chart: {
-                fontFamily: "'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif",
-                background: c.background,
-                toolbar: { show: false },
-                animations: { enabled: true, easing: 'easeinout', speed: 400 },
-            },
-            theme: { mode: isDark.matches ? 'dark' : 'light' },
-            grid: {
-                borderColor: c.gridLine,
-                strokeDashArray: 3,
-            },
-            xaxis: {
-                labels: { style: { colors: c.text, fontSize: '10px' } },
-                axisBorder: { color: c.gridLine },
-                axisTicks: { color: c.gridLine },
-            },
-            yaxis: {
-                labels: { style: { colors: c.text, fontSize: '10px' } },
-            },
-            tooltip: {
-                theme: isDark.matches ? 'dark' : 'light',
-            },
-            dataLabels: { enabled: false },
-            noData: { text: 'No data for this period', style: { color: c.muted } },
-            states: {
-                hover: { filter: { type: 'darken', value: 0.85 } },
-                active: { filter: { type: 'darken', value: 0.8 } },
-            },
-        }, overrides);
-    }
-
-    // ── Chart instances (destroyed on re-render) ──
-    let charts = {};
-
-    function renderChart(chart) {
-        chart.render().catch(error => {
-            console.error('Statistics chart failed:', error);
-            document.getElementById('stats-error').hidden = false;
-        });
-    }
-
-    function destroyCharts() {
-        Object.values(charts).forEach(chart => {
-            chart.destroy();
-        });
-        charts = {};
-    }
-
-    // ── Get data for current tab + year ──
-    function getData(mediaType, year) {
-        const media = statsData[mediaType];
-        if (!media) return null;
-
-        if (year === 'all') {
-            return media;
-        }
-
-        const yearData = media.yearly[String(year)];
-        return yearData || null;
-    }
-
-    // ── Show/hide empty state ──
-    function showEmptyState() {
-        const grid = document.getElementById('stats-grid');
-        // Hide only the chart windows (direct children), not nested ones
-        Array.from(grid.children).forEach(w => {
-            if (w.classList.contains('window')) w.style.display = 'none';
-        });
-
-        // Check if we already appended an empty state
-        let existing = grid.querySelector('.stats-empty-state');
-        if (!existing) {
-            const tpl = document.getElementById('empty-state-template');
-            const clone = tpl.content.cloneNode(true);
-            grid.appendChild(clone);
-        }
-    }
-
-    function hideEmptyState() {
-        const grid = document.getElementById('stats-grid');
-        const empty = grid.querySelector('.stats-empty-state');
-        if (empty) empty.remove();
-        Array.from(grid.children).forEach(w => {
-            if (w.classList.contains('window')) w.style.display = '';
-        });
-    }
-
-    // ── Update summary cards ──
-    function updateSummary(data, mediaType) {
-        const summary = data ? data.summary : null;
-        document.getElementById('summary-total').textContent = format(summary?.total_rated || 0);
-        document.getElementById('summary-hours').textContent = format(summary?.total_hours || 0);
-        const avg = document.getElementById('summary-avg');
-        avg.textContent = summary?.total_rated ? summary.avg_rating.toFixed(2) : '—';
-        avg.title = summary?.total_rated ? `Median: ${summary.median_rating}` : 'No ratings';
-        document.getElementById('summary-days').textContent = format(summary?.active_days || 0);
-        document.getElementById('summary-watchlist').textContent = format(statsData[mediaType].watchlist_count);
-
-        // Hide hours card for games (no runtime)
-        const hoursCard = document.getElementById('summary-hours-card');
-        hoursCard.style.display = ['movies', 'tvshows', 'music'].includes(mediaType) ? '' : 'none';
-        document.getElementById('summary-hours-label').textContent = mediaType === 'tvshows' ? 'Logged episode hours' : 'Runtime hours';
-        document.getElementById('runtime-note').textContent = mediaType === 'tvshows'
-            ? 'TV time uses logged episodes in this period, including shows you have not rated. Episodes without a runtime are excluded.'
-            : ['movies', 'music'].includes(mediaType)
-                ? `Runtime estimate: one viewing/listen per rated title, not tracked consumption. Known runtimes: ${summary?.runtime_known || 0} of ${summary?.total_rated || 0} titles.`
-                : 'No reliable reading or play-time data is tracked for this media type.';
-    }
-
-    // ── Render all charts ──
-    function renderCharts(mediaType, year) {
-        destroyCharts();
-
-        const data = getData(mediaType, year);
-        const total = data?.summary.total_rated || 0;
-
-        // Update total badge + status bar
-        const label = mediaLabels[mediaType];
-        document.getElementById('total-reviews').textContent = `${format(total)} titles · ${format(data?.summary.review_count || 0)} review entries`;
-        document.getElementById('status-bar-info').textContent = label + ' Statistics';
-        document.getElementById('status-bar-count').textContent = total + ' items';
-
-        // Show/hide watch time panel
-        const watchTimeWindow = document.getElementById('watch-time-window');
-        watchTimeWindow.style.display = '';
-        document.getElementById('period-note').textContent = `${year === 'all' ? 'All activity years' : `Activity in ${year}`} · Release charts describe titles rated in this period, not titles released in it. Watchlist history shows recorded net changes; older removals may be missing.`;
-
-        // Update summary cards
-        updateSummary(data, mediaType);
-
-        if (!data) {
-            showEmptyState();
-            return;
-        }
-
-        // Check if this particular year slice is empty
-        const hasData = Object.values(data.rating_distribution || {}).some(v => v > 0);
-        if (!hasData && !data.watch_time_by_month.length && !data.watchlist_by_month.length) {
-            showEmptyState();
-            return;
-        }
-
-        hideEmptyState();
-        if (typeof ApexCharts === 'undefined') {
-            document.getElementById('stats-error').hidden = false;
-            return;
-        }
-
-        // Show/hide people panels based on media type (after hideEmptyState which resets display)
-        const directorPanels = document.querySelectorAll('.directors-panel');
-        const actorPanels = document.querySelectorAll('.actors-panel');
-        directorPanels.forEach(p => p.style.display = mediaType === 'movies' ? '' : 'none');
-        actorPanels.forEach(p => p.style.display = mediaType === 'games' ? 'none' : '');
-        const peopleLabel = mediaType === 'books' ? 'authors' : mediaType === 'music' ? 'artists' : 'actors';
-        document.getElementById('people-count-title').textContent = `Top ${peopleLabel} (most titles)`;
-        document.getElementById('people-rating-title').textContent = `Top ${peopleLabel} (by rating, minimum 2 titles)`;
-
-        const c = getColors();
-        const activity = data.activity_by_month;
-        const activityMonths = continuousMonths(activity.map(row => row.month));
-        const activityMap = Object.fromEntries(activity.map(row => [row.month, row]));
-        charts.activity = new ApexCharts(document.getElementById('chart-activity'), baseOptions({
-            chart: { type: 'bar', height: 240, toolbar: { show: false } },
-            series: [
-                { name: 'Distinct titles rated', data: activityMonths.map(month => activityMap[month]?.titles || 0) },
-                { name: 'Review entries', data: activityMonths.map(month => activityMap[month]?.reviews || 0) },
-            ],
-            xaxis: { categories: activityMonths },
-            colors: c.palette,
-            legend: { show: true, labels: { colors: c.text } },
-        }));
-        renderChart(charts.activity);
-
-        // 1. Rating Distribution — bar chart
-        const distLabels = Object.keys(data.rating_distribution).map(value =>
-            Number(value) === 10 ? '10' : `${value}–<${Number(value) + 1}`);
-        const distValues = Object.values(data.rating_distribution);
-        charts.ratingDist = new ApexCharts(
-            document.querySelector('#chart-rating-dist'),
-            baseOptions({
-                chart: { type: 'bar', height: 280, fontFamily: "'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif", background: c.background, toolbar: { show: false } },
-                series: [{ name: 'Count', data: distValues }],
-                xaxis: {
-                    categories: distLabels,
-                    title: { text: 'Rating', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                    axisBorder: { color: c.gridLine }, axisTicks: { color: c.gridLine },
-                },
-                yaxis: {
-                    title: { text: 'Count', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                },
-                colors: [c.primary],
-                plotOptions: { bar: { borderRadius: 0, columnWidth: '70%' } },
-            })
-        );
-        renderChart(charts.ratingDist);
-
-        // 2. Ratings Over Time — scatter
-        const timeData = (data.ratings_over_time || []).map(d => ({ x: new Date(d.date).getTime(), y: d.rating }));
-        charts.ratingsTime = new ApexCharts(
-            document.querySelector('#chart-ratings-time'),
-            baseOptions({
-                chart: { type: 'scatter', height: 280, fontFamily: "'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif", background: c.background, toolbar: { show: false }, zoom: { enabled: false } },
-                series: [{ name: 'Rating', data: timeData }],
-                xaxis: {
-                    type: 'datetime',
-                    labels: { style: { colors: c.text, fontSize: '10px' }, datetimeUTC: false },
-                    axisBorder: { color: c.gridLine }, axisTicks: { color: c.gridLine },
-                },
-                yaxis: {
-                    min: 0, max: 10,
-                    title: { text: 'Rating', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                },
-                colors: [c.primary],
-                markers: { size: 4, strokeWidth: 0 },
-            })
-        );
-        renderChart(charts.ratingsTime);
-
-        // 3. Release Years — bar chart
-        const releaseLabels = Object.keys(data.release_year_distribution);
-        const releaseValues = Object.values(data.release_year_distribution);
-        charts.releaseYears = new ApexCharts(
-            document.querySelector('#chart-release-years'),
-            baseOptions({
-                chart: { type: 'bar', height: 280, fontFamily: "'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif", background: c.background, toolbar: { show: false } },
-                series: [{ name: 'Count', data: releaseValues }],
-                xaxis: {
-                    categories: releaseLabels,
-                    title: { text: 'Release Year', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' }, rotate: -45, rotateAlways: releaseLabels.length > 15 },
-                    axisBorder: { color: c.gridLine }, axisTicks: { color: c.gridLine },
-                },
-                yaxis: {
-                    title: { text: 'Count', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                },
-                colors: [c.palette[1]],
-                plotOptions: { bar: { borderRadius: 0, columnWidth: '70%' } },
-            })
-        );
-        renderChart(charts.releaseYears);
-
-        // 3b. Release Decades — bar chart
-        const decadeLabels = Object.keys(data.decade_distribution || {});
-        const decadeValues = Object.values(data.decade_distribution || {});
-        charts.decades = new ApexCharts(
-            document.querySelector('#chart-decades'),
-            baseOptions({
-                chart: { type: 'bar', height: 280, fontFamily: "'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif", background: c.background, toolbar: { show: false } },
-                series: [{ name: 'Count', data: decadeValues }],
-                xaxis: {
-                    categories: decadeLabels,
-                    title: { text: 'Decade', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                    axisBorder: { color: c.gridLine }, axisTicks: { color: c.gridLine },
-                },
-                yaxis: {
-                    title: { text: 'Count', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                },
-                colors: [c.palette[1]],
-                plotOptions: { bar: { borderRadius: 0, columnWidth: '70%' } },
-            })
-        );
-        renderChart(charts.decades);
-
-        // 3c. Production Countries — horizontal bar, top 10 (movies/tv only)
-        const countryPanel = document.getElementById('panel-countries');
-        const countryEntries = Object.entries(data.count_by_country || {}).slice(0, 10);
-        const countryLabels = countryEntries.map(([name]) => name);
-        if (countryLabels.length > 0) {
-            countryPanel.style.display = '';
-            const countryValues = countryEntries.map(([, v]) => v);
-            const countryHeight = Math.max(280, countryLabels.length * 28);
-            charts.countries = new ApexCharts(
-                document.querySelector('#chart-countries'),
-                baseOptions({
-                    chart: { type: 'bar', height: countryHeight, fontFamily: "'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif", background: c.background, toolbar: { show: false } },
-                    series: [{ name: 'Count', data: countryValues }],
-                    xaxis: {
-                        categories: countryLabels,
-                        labels: { style: { colors: c.text, fontSize: '10px' } },
-                        axisBorder: { color: c.gridLine }, axisTicks: { color: c.gridLine },
-                    },
-                    yaxis: {
-                        labels: { style: { colors: c.text, fontSize: '10px' } },
-                    },
-                    colors: c.palette,
-                    plotOptions: { bar: { horizontal: true, borderRadius: 0, barHeight: '65%', distributed: true } },
-                    legend: { show: false },
-                })
-            );
-            renderChart(charts.countries);
-        } else {
-            countryPanel.style.display = 'none';
-        }
-
-        // 4. Average Rating by Release Year — line chart
-        const avgYearLabels = Object.keys(data.avg_rating_by_release_year || {});
-        const avgYearValues = Object.values(data.avg_rating_by_release_year || {});
-        charts.avgYear = new ApexCharts(
-            document.querySelector('#chart-avg-year'),
-            baseOptions({
-                chart: { type: 'line', height: 280, fontFamily: "'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif", background: c.background, toolbar: { show: false } },
-                series: [{ name: 'Avg Rating', data: avgYearValues }],
-                xaxis: {
-                    categories: avgYearLabels,
-                    title: { text: 'Release Year', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                    axisBorder: { color: c.gridLine }, axisTicks: { color: c.gridLine },
-                },
-                yaxis: {
-                    min: 0, max: 10,
-                    title: { text: 'Avg Rating', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                },
-                colors: [c.primary],
-                stroke: { width: 2, curve: 'straight' },
-                markers: { size: 4, strokeWidth: 0 },
-            })
-        );
-        renderChart(charts.avgYear);
-
-        // 5. Rated per Genre — horizontal bar, bars deep-link to the explorer
-        const genreCountLabels = Object.keys(data.count_by_genre);
-        const genreCountValues = genreCountLabels.map(g => data.count_by_genre[g][0]);
-        const genreCountIds = Object.fromEntries(genreCountLabels.map(g => [g, data.count_by_genre[g][1]]));
-        const genreCountHeight = Math.max(280, genreCountLabels.length * 28);
-        charts.genreCount = new ApexCharts(
-            document.querySelector('#chart-genre-count'),
-            baseOptions({
-                chart: {
-                    type: 'bar', height: genreCountHeight,
-                    fontFamily: "'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif",
-                    background: c.background, toolbar: { show: false },
-                    events: {
-                        dataPointSelection: (_event, _chart, config) => {
-                            const genre = genreCountLabels[config.dataPointIndex];
-                            const gid = genreCountIds[genre];
-                            if (gid && mediaType !== 'music') {
-                                window.location.href = `/explorer/#/${mediaType}/genres/${gid}`;
-                            }
-                        },
-                    },
-                },
-                series: [{ name: 'Count', data: genreCountValues }],
-                xaxis: {
-                    categories: genreCountLabels,
-                    title: { text: 'Count', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                    axisBorder: { color: c.gridLine }, axisTicks: { color: c.gridLine },
-                },
-                yaxis: {
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                },
-                colors: c.palette,
-                plotOptions: { bar: { horizontal: true, borderRadius: 0, barHeight: '65%', distributed: true } },
-                legend: { show: false },
-            })
-        );
-        renderChart(charts.genreCount);
-
-        // 6. Avg Rating per Genre — horizontal bar
-        const genreAvgLabels = Object.keys(data.avg_rating_by_genre);
-        const genreAvgValues = Object.values(data.avg_rating_by_genre);
-        const genreAvgHeight = Math.max(280, genreAvgLabels.length * 28);
-        charts.genreAvg = new ApexCharts(
-            document.querySelector('#chart-genre-avg'),
-            baseOptions({
-                chart: { type: 'bar', height: genreAvgHeight, fontFamily: "'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif", background: c.background, toolbar: { show: false } },
-                series: [{ name: 'Avg Rating', data: genreAvgValues }],
-                xaxis: {
-                    categories: genreAvgLabels,
-                    min: 0, max: 10,
-                    title: { text: 'Avg Rating', style: { color: c.text, fontSize: '10px' } },
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                    axisBorder: { color: c.gridLine }, axisTicks: { color: c.gridLine },
-                },
-                yaxis: {
-                    labels: { style: { colors: c.text, fontSize: '10px' } },
-                },
-                colors: c.palette,
-                plotOptions: { bar: { horizontal: true, borderRadius: 0, barHeight: '65%', distributed: true } },
-                legend: { show: false },
-            })
-        );
-        renderChart(charts.genreAvg);
-
-        // 7. Watch Time & Watchlist Size — mixed chart (Movies & TV only)
-        {
-            const wtData = data.watch_time_by_month || [];
-            const wlData = data.watchlist_by_month || [];
-            const allMonths = continuousMonths([...wtData.map(d => d.month), ...wlData.map(d => d.month)]);
-            if (allMonths.length > 0) {
-                const wtMap = Object.fromEntries(wtData.map(d => [d.month, d.hours]));
-                const wlMap = Object.fromEntries(wlData.map(d => [d.month, d]));
-                const wtValues = allMonths.map(m => wtMap[m] ?? 0);
-                // Watchlist size per month: adds backfilled from existing rows,
-                // removes only recorded since the event log shipped, so the
-                // running net is exact from that point onward.
-                let running = data.watchlist_opening_balance || 0;
-                const wlRunning = allMonths.map(m => { running += (wlMap[m] ? wlMap[m].net : 0); return running; });
-                const wlAdds = allMonths.map(m => (wlMap[m] ? wlMap[m].adds : 0));
-                const wlRemoves = allMonths.map(m => (wlMap[m] ? -(wlMap[m].removes) : 0));
-                charts.watchTime = new ApexCharts(
-                    document.querySelector('#chart-watch-time'),
-                    baseOptions({
-                        chart: { type: 'line', height: 280, fontFamily: "'Pixelated MS Sans Serif', 'MS Sans Serif', Arial, sans-serif", background: c.background, toolbar: { show: false }, stacked: false },
-                        series: [
-                            { name: 'Runtime hours', data: wtValues, type: 'area' },
-                            { name: 'Recorded watchlist net', data: wlRunning, type: 'line' },
-                            { name: 'Added', data: wlAdds, type: 'column' },
-                            { name: 'Removed', data: wlRemoves, type: 'column' },
-                        ],
-                        xaxis: {
-                            categories: allMonths,
-                            title: { text: 'Month', style: { color: c.text, fontSize: '10px' } },
-                            labels: { style: { colors: c.text, fontSize: '10px' }, rotate: -45, rotateAlways: allMonths.length > 10 },
-                            axisBorder: { color: c.gridLine }, axisTicks: { color: c.gridLine },
-                        },
-                        yaxis: [
-                            {
-                                seriesName: 'Runtime hours',
-                                title: { text: 'Hours', style: { color: '#008080', fontSize: '10px' } },
-                                labels: { style: { colors: '#008080', fontSize: '10px' } },
-                                min: 0,
-                            },
-                            {
-                                seriesName: ['Recorded watchlist net', 'Added', 'Removed'],
-                                opposite: true,
-                                title: { text: 'Watchlist changes', style: { color: c.text, fontSize: '10px' } },
-                                labels: { style: { colors: c.text, fontSize: '10px' }, formatter: (v) => Math.round(v) },
-                            },
-                        ],
-                        colors: [c.primary, c.palette[1], c.palette[2], c.palette[3]],
-                        stroke: { width: [2, 2, 0, 0], curve: ['smooth', 'smooth', 'straight', 'straight'] },
-                        fill: {
-                            type: ['gradient', 'solid', 'solid', 'solid'],
-                            gradient: [
-                                { type: 'vertical', shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.05 },
-                                { type: 'vertical', shadeIntensity: 1, opacityFrom: 0, opacityTo: 0 },
-                            ],
-                            opacity: [1, 1, 0.7, 0.7],
-                        },
-                        markers: { size: 0 },
-                        dataLabels: { enabled: false },
-                        legend: { show: true, position: 'top', labels: { colors: c.text } },
-                    })
-                );
-                renderChart(charts.watchTime);
-            } else {
-                document.querySelector('#chart-watch-time').innerHTML = '<div style="text-align:center;color:var(--text-muted);font-size:12px;padding:40px;">No watch time data available</div>';
-            }
-        }
-
-        // 8. Top Directors (Movies only)
-        if (mediaType === 'movies') {
-            renderPeopleList('top-directors-container', data.top_directors, 'No director data', 'film');
-            renderPeopleList('top-directors-rating-container', data.top_directors_by_rating, 'Not enough data (min 2 films per director)', 'film');
-        }
-
-        // 9. Top Actors (Movies & TV)
-        if (mediaType !== 'games') {
-            const creators = ['books', 'music'].includes(mediaType);
-            const itemLabel = { movies: 'film', tvshows: 'show', books: 'book', music: 'album' }[mediaType];
-            renderPeopleList('top-actors-container', creators ? data.top_creators : data.top_actors, 'No credited people for these titles', itemLabel);
-            renderPeopleList('top-actors-rating-container', creators ? data.top_creators_by_rating : data.top_actors_by_rating, 'Not enough data (minimum 2 titles per person)', itemLabel);
-        }
-    }
-
-    function renderPeopleList(containerId, people, emptyMsg, itemLabel) {
-        const container = document.getElementById(containerId);
-        const list = people || [];
-        if (list.length > 0) {
-            let html = '<div class="top-directors-list">';
-            list.forEach((d, i) => {
-                const plural = d.count !== 1 ? (itemLabel + 's') : itemLabel;
-                const nameHtml = d.person_id
-                    ? `<a href="/people/${Number(d.person_id)}/" class="director-name">${escapeHtml(d.name)}</a>`
-                    : `<span class="director-name">${escapeHtml(d.name)}</span>`;
-                html += `<div class="director-row">
-                    <span class="director-rank">${i + 1}</span>
-                    ${nameHtml}
-                    <span class="director-count">${d.count} ${plural}</span>
-                    <span class="director-rating">★ ${Number(d.avg_rating).toFixed(1)}</span>
-                </div>`;
-            });
-            html += '</div>';
-            container.innerHTML = html;
-        } else {
-            container.innerHTML = '<div style="text-align:center;color:var(--text-muted);font-size:12px;padding:40px;">' + emptyMsg + '</div>';
-        }
-    }
-
-    // ── Tab switching ──
-    let currentMedia = 'movies';
-
-    function writeUrl() {
-        const url = new URL(location.href);
-        url.searchParams.set('media', currentMedia);
-        const year = document.getElementById('year-select').value;
-        if (year === 'all') url.searchParams.delete('year');
-        else url.searchParams.set('year', year);
-        history.replaceState(null, '', url);
-    }
-
-    window.switchTab = function(mediaType, btn) {
-        currentMedia = mediaType;
-
-        // Update tab styling
-        const selectedYear = document.getElementById('year-select').value;
-        document.querySelectorAll('.stats-tab').forEach(t => {
-            t.classList.remove('active');
-            t.setAttribute('aria-pressed', 'false');
-        });
-        btn.classList.add('active');
-        btn.setAttribute('aria-pressed', 'true');
-
-        // Rebuild year dropdown for this media type
-        const yearSelect = document.getElementById('year-select');
-        const years = statsData[mediaType] ? statsData[mediaType].years : [];
-        yearSelect.innerHTML = '<option value="all">All Time</option>';
-        years.forEach(y => {
-            const opt = document.createElement('option');
-            opt.value = y;
-            opt.textContent = y;
-            yearSelect.appendChild(opt);
-        });
-        if (years.map(String).includes(selectedYear)) yearSelect.value = selectedYear;
-        writeUrl();
-        renderCharts(mediaType, yearSelect.value);
-    };
-
-    // ── Year change ──
-    window.onYearChange = function() {
-        const year = document.getElementById('year-select').value;
-        writeUrl();
-        renderCharts(currentMedia, year);
-    };
-
-    // ── Dark mode change → re-render ──
-    isDark.addEventListener('change', function() {
-        const year = document.getElementById('year-select').value;
-        renderCharts(currentMedia, year);
-    });
-
-    // ── Initial render ──
-    document.addEventListener('DOMContentLoaded', function() {
-        const params = new URLSearchParams(location.search);
-        currentMedia = Object.hasOwn(statsData, params.get('media'))
-            ? params.get('media') : 'movies';
-        document.querySelectorAll('.stats-tab').forEach(tab => {
-            const selected = tab.dataset.media === currentMedia;
-            tab.classList.toggle('active', selected);
-            tab.setAttribute('aria-pressed', String(selected));
-        });
-        const yearSelect = document.getElementById('year-select');
-        const years = statsData[currentMedia].years;
-        years.forEach(y => {
-            const opt = document.createElement('option');
-            opt.value = y;
-            opt.textContent = y;
-            yearSelect.appendChild(opt);
-        });
-        if (years.map(String).includes(params.get('year'))) yearSelect.value = params.get('year');
-        renderCharts(currentMedia, yearSelect.value);
-    });
-
-})();
-</script>
+<script src="{% static 'js/el-tabs.js' %}" defer></script>
 {% endblock %}

@@ -1,31 +1,8 @@
-/* Profile page (custom_auth/templates/profile_page.html): the Top rated tabs, the picture,
-   and "Show more" for Recent activity (/activity/recent/<username>/?without=watchlist).
+/* Profile page (custom_auth/templates/profile_page.html): the picture and "Show more" for
+   Recent activity (/activity/recent/<username>/?without=watchlist). The Top rated tabs are js/el-tabs.js.
    Rows are drawn like the server's (services/profile_page.py feed_row); keep the two in step. */
 (() => {
   'use strict';
-
-  // Tabs: [role=tablist][data-tabs] > [role=tab][aria-controls]
-  document.querySelectorAll('[role=tablist][data-tabs]').forEach((list) => {
-    const tabs = [...list.querySelectorAll('[role=tab]')];
-    const pick = (tab, focus) => {
-      tabs.forEach((t) => {
-        const on = t === tab;
-        t.setAttribute('aria-selected', on);
-        t.tabIndex = on ? 0 : -1;
-        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
-      });
-      if (focus) tab.focus();
-    };
-    tabs.forEach((t, i) => {
-      t.addEventListener('click', () => pick(t));
-      t.addEventListener('keydown', (e) => {
-        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-        if (to === undefined) return;
-        e.preventDefault();
-        pick(tabs[(to + tabs.length) % tabs.length], true);
-      });
-    });
-  });
 
   // The picture, full size
   const zoom = document.getElementById('pfZoom');

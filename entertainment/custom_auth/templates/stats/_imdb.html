@@ -1,0 +1,7 @@
+{# You vs IMDb: rows of {name, url, mine, imdb, gap}. #}
+<div class="el-st-well">
+  <p class="el-st-row el-st-imdb el-st-head" aria-hidden="true"><span></span><span class="el-st-num">You</span><span class="el-st-num">IMDb</span><span class="el-st-num">Gap</span></p>
+  {% if rows %}<ol class="el-st-rows">
+    {% for r in rows %}<li><a class="el-st-row el-st-imdb" href="{{ r.url }}" aria-label="{{ r.name }}: you {{ r.mine }}, IMDb {{ r.imdb }}"><span class="el-st-name">{{ r.name }}</span><span class="el-st-num">{{ r.mine }}</span><span class="el-st-num">{{ r.imdb }}</span><span class="el-st-num el-st-gap">{{ r.gap }}</span></a></li>{% endfor %}
+  </ol>{% else %}<p class="el-st-empty">None a point or more apart.</p>{% endif %}
+</div>

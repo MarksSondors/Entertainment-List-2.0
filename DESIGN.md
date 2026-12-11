@@ -480,6 +480,15 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
   as a second cue, then Turn on / Turn off. Save settings is the window's primary button, right
   after the two groups it saves. Buttons in a group share one row at equal widths and wrap when a
   label does not fit. A new API key asks first, because the Stremio addon's URL carries the key.
+- **Statistics (`el-st-*`):** one window, rendered on the server; no chart library. A tab per
+  media type that has data and the period (All time or a year) are links, so a view has a URL.
+  Four facts in sunken status-bar fields, with the change on the year before when a year is
+  chosen. Charts are SVG rects the server sizes in percent: a column per month, a column per
+  whole-number rating with its count on top. Everything else is a list in a well: name, bar,
+  count, average, the whole row a link (genres, decades and countries open the explorer folder
+  filtered to what you rated). Lists longer than nine rows show eight and "Show all". Below five
+  titles in a period it is a dated list, not charts. Lists ranked by average have no bar column.
+  From 1024 px the sections flow into two columns.
 
 ## Do's and Don'ts
 
@@ -497,7 +506,7 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
 - **Do** build new UI from `el/components.css` (`el-window`, `el-title-bar`, `el-field`, `el-input`,
   `el-btn`, `el-btn-primary`, `el-checkbox`, `el-alert`, `el-status-bar`, `el-combo` + `el-listbox`,
   `el-result`, `el-chip`, `el-search`, `el-card`, `el-progress`, `el-tabs`, `el-dlg`, `el-wl`,
-  `el-pf`, `el-set`). A new
+  `el-pf`, `el-set`, `el-st`). A new
   shared component goes there, with the `el-` prefix, so
   it cannot collide with 98.css, Bootstrap or old page CSS. While inner pages still load 98.css, add
   the component's `button`/`input` overrides to the "98.css guard" block in the same file.
@@ -541,11 +550,12 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
 | area | follows this file |
 |---|---|
 | Sign-in page | yes: built from `el/tokens.css`, `el/fonts.css`, `el/components.css` |
-| Inner pages | same three files. Palette, font, window frame, title bar, buttons: yes, via `theme.css` (maps old classes and token names onto them). Markup on `el-*` classes, type scale, CSS delivery, touch sizes: not yet, one component at a time. 32 templates besides `base.html` still carry a `<style>` block (3 of them components) |
+| Inner pages | same three files. Palette, font, window frame, title bar, buttons: yes, via `theme.css` (maps old classes and token names onto them). Markup on `el-*` classes, type scale, CSS delivery, touch sizes: not yet, one component at a time. 31 templates besides `base.html` still carry a `<style>` block (3 of them components) |
 | Discover | yes for CSS delivery: no `<style>` block and one inline style (a computed column count). Its sections, search, add dialog and pick dialogs are `el-*` components; its windows still use 98.css's `.window` markup, coloured by the `el-page-discover` block |
 | Watchlist | yes: `el-wl-*` component, tabs and segment buttons from the shared set, no `<style>` block, no inline style |
 | Profile | yes: `el-pf-*` component, tabs and chips from the shared set, no `<style>` block, no inline style |
 | Settings | yes: `el-set-*` component, shared checkbox, field, alert and status bar, no `<style>` block, no inline style |
+| Statistics | yes: `el-st-*` component, tabs from the shared set, no `<style>` block, no inline style, no chart library |
 | Explorer | no dark mode |
 
 Measured findings and their status are kept with the agent tooling, in the

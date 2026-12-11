@@ -1,0 +1,6 @@
+{% load l10n %}{# Column chart: cols of {label, name, value, bar, top, text_y?}; values=1 prints each count over its column. #}
+<div class="el-st-well el-st-chart">
+  <div class="el-st-cols{% if values %} has-values{% endif %}" role="img" aria-label="{{ aria }}">
+    {% for c in cols %}<span class="el-st-col" title="{{ c.name }}: {{ c.value }}"><svg aria-hidden="true" focusable="false"><rect y="{{ c.top|unlocalize }}%" width="100%" height="{{ c.bar|unlocalize }}%"/>{% if values %}<text x="50%" y="{{ c.text_y|unlocalize }}%">{{ c.value }}</text>{% endif %}</svg><i>{{ c.label }}</i></span>{% endfor %}
+  </div>
+</div>
