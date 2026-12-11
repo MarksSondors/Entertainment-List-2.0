@@ -612,6 +612,28 @@ class PosterContentVersionTests(TestCase):
         self.assertIn('immutable', current['Cache-Control'])
         self.assertNotIn('immutable', stale['Cache-Control'])
 
+    def test_poster_responses_carry_cors_on_every_path(self):
+        from . import poster
+        url = f'/stremio/{self.config}/poster/movie/{self.movie.imdb_id}.png'
+        # fallback first: a successful render is cached and would answer the second request
+        with mock.patch.object(poster, 'render_catalog_poster', return_value=None):
+            fallback = self.client.get(url)
+        with mock.patch.object(poster, 'render_catalog_poster', return_value=b'img'):
+            ok = self.client.get(url)
+        missing = self.client.get(f'/stremio/{self.config}/poster/movie/tt0000000.png')
+        bad_key = self.client.get(f"/stremio/{encode_config({'api_key': 'nope'})}/poster/movie/{self.movie.imdb_id}.png")
+        self.assertEqual((ok.status_code, ok['Content-Type']), (200, 'image/jpeg'))
+        self.assertEqual(fallback.status_code, 302)
+        self.assertEqual((missing.status_code, bad_key.status_code), (404, 404))
+        for response in (ok, fallback, missing, bad_key):
+            self.assertEqual(response['Access-Control-Allow-Origin'], '*')
+
+    def test_poster_preflight(self):
+        response = self.client.options(f'/stremio/{self.config}/poster/movie/{self.movie.imdb_id}.png')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Access-Control-Allow-Origin'], '*')
+        self.assertIn('GET', response['Access-Control-Allow-Methods'])
+
     def test_review_queues_render_for_watchlist_addon_users(self):
         Watchlist.objects.create(user=self.user, content_type=ContentType.objects.get_for_model(Movie),
                                  object_id=self.movie.id)

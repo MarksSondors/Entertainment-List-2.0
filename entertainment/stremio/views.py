@@ -820,7 +820,19 @@ def search_local(model, media_type: str, query: str | None, poster_base: str, us
 
 @csrf_exempt
 def poster_image(request, config: str, media_type: str, imdb_id: str):
-    """Serve a catalog poster with overlay, falling back to the plain TMDB image on any failure."""
+    """Serve a catalog poster with overlay, falling back to the plain TMDB image on any failure.
+
+    Every answer, errors and the fallback redirect included, carries ``Access-Control-Allow-Origin: *``
+    like the JSON endpoints, so a web client may read the image with fetch() or draw it to a canvas.
+    """
+    if request.method == 'OPTIONS':
+        return cors_preflight_response()
+    response = _poster_image(request, config, media_type, imdb_id)
+    response['Access-Control-Allow-Origin'] = '*'
+    return response
+
+
+def _poster_image(request, config: str, media_type: str, imdb_id: str) -> HttpResponse:
     if imdb_id.endswith('.png'):
         imdb_id = imdb_id[:-4]
     ctx = request.GET.get('ctx')
