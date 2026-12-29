@@ -3,13 +3,19 @@
 Covers the bug where the refresh copied ``tvdb_id`` from TMDB's ``external_ids``
 but never ``imdb_id``. A show added before TMDB listed its IMDb ID kept an empty
 one forever, which also left it without an IMDb rating and out of the Stremio addon.
+Also covers the two delays after that fix: a finished show waited weeks for its
+refresh, and a new ID waited for the nightly sync to get its rating and episode IDs.
 """
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 
+from django_q.models import Schedule
+
+from custom_auth.apps import _setup_custom_auth_schedules
+from custom_auth.test_imdb_ratings import episodes_file, make_show, ratings_file
 from tvshows.models import TVShow
-from tvshows.tasks import update_single_tvshow
+from tvshows.tasks import update_ongoing_tvshows, update_single_tvshow
 
 # CI has no Redis and no TMDB token (see .github/workflows): never touch either.
 LOCMEM_CACHE = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
@@ -63,3 +69,82 @@ class UpdateSingleTVShowImdbIdTests(TestCase):
             with self.subTest(payload=payload):
                 self._run_update(payload)
                 self.assertEqual(self.show.imdb_id, 'tt39201866')
+
+
+def _pending_syncs():
+    return Schedule.objects.filter(name='Sync IMDb after a new ID')
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class MissingIdIsRefreshedDailyTests(TestCase):
+    def test_finished_show_without_an_id_is_in_the_daily_refresh(self):
+        def show(n, status, imdb_id):
+            return TVShow.objects.create(title=f'S{n}', original_title=f'S{n}', tmdb_id=n,
+                                         status=status, imdb_id=imdb_id).id
+
+        expected = {show(1, 'Ended', None), show(2, 'Canceled', ''), show(3, 'Returning Series', 'tt3')}
+        show(4, 'Ended', 'tt4')
+        with patch('tvshows.tasks.async_task') as queued:
+            update_ongoing_tvshows()
+        self.assertEqual({call.args[1] for call in queued.call_args_list}, expected)
+        self.assertEqual(queued.call_count, len(expected))
+
+
+@override_settings(CACHES=LOCMEM_CACHE)
+class NewIdQueuesSyncTests(TestCase):
+    def setUp(self):
+        self.show, self.episodes = make_show(60, None, {1: 2}, status='Ended')
+
+    def test_id_typed_in_later_reaches_rating_and_episodes(self):
+        """The reported case: ID entered by hand, episodes still without theirs."""
+        self.assertFalse(_pending_syncs().exists())
+        self.show.imdb_id = 'tt0000060'
+        self.show.save()
+
+        pending = _pending_syncs().get()
+        self.assertEqual((pending.schedule_type, pending.repeats), (Schedule.ONCE, -1))
+
+        from custom_auth.services import imdb_ratings
+        real_sync = imdb_ratings.sync_imdb_ratings
+        module, func = pending.func.rsplit('.', 1)
+        with patch('custom_auth.services.imdb_ratings.sync_imdb_ratings', lambda: real_sync(
+                ratings_file([('tt0000060', '8.7', 4842), ('tt6001', '8.1', 50)]), min_rows=1,
+                episodes_fileobj=episodes_file([('tt6001', 'tt0000060', 1, 1), ('tt6002', 'tt0000060', 1, 2)]),
+                min_episode_rows=1)):
+            getattr(__import__(module, fromlist=[func]), func)()
+
+        self.show.refresh_from_db()
+        self.assertEqual(str(self.show.imdb_rating), '8.7')
+        for key, imdb_id in (((1, 1), 'tt6001'), ((1, 2), 'tt6002')):
+            self.episodes[key].refresh_from_db()
+            self.assertEqual(self.episodes[key].imdb_id, imdb_id)
+
+    def test_show_imported_with_an_id_queues_a_sync(self):
+        make_show(61, 'tt0000061', {})
+        self.assertEqual(_pending_syncs().count(), 1)
+
+    def test_several_new_ids_share_one_sync(self):
+        for n in (62, 63, 64):
+            make_show(n, f'tt00000{n}', {})
+        self.assertEqual(_pending_syncs().count(), 1)
+
+    def test_saves_that_do_not_change_the_id_queue_nothing(self):
+        self.show.imdb_id = 'tt0000060'
+        self.show.save()
+        _pending_syncs().delete()
+
+        self.show.title = 'Renamed'
+        self.show.save()
+        self.show.save(update_fields=['date_updated'])
+        self.show.imdb_id = ''
+        self.show.save()
+        self.assertFalse(_pending_syncs().exists())
+
+    def test_nightly_schedule_setup_survives_a_pending_sync(self):
+        """post_migrate looks the nightly row up by func on every deploy."""
+        self.show.imdb_id = 'tt0000060'
+        self.show.save()
+        _setup_custom_auth_schedules(sender=None)
+        _setup_custom_auth_schedules(sender=None)
+        self.assertEqual(Schedule.objects.filter(func='custom_auth.tasks.sync_imdb_ratings').count(), 1)
+        self.assertEqual(_pending_syncs().count(), 1)

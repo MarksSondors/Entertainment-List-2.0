@@ -1,6 +1,6 @@
 from django.db import models
 from django.db.models import Q
-from django.db.models.signals import post_delete, post_save
+from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 
@@ -319,3 +319,14 @@ def invalidate_stats_on_episode_watch(sender, instance, **kwargs):
     """Keep statistics current when episode watch history changes."""
     from custom_auth.services.statistics import invalidate_stats_cache
     invalidate_stats_cache(instance.user_id)
+
+
+@receiver(pre_save, sender=TVShow)
+def queue_imdb_sync_on_new_id(sender, instance, raw=False, update_fields=None, **kwargs):
+    """A new or changed IMDb ID gets its rating and episode IDs in minutes, not at the next nightly sync."""
+    if raw or not instance.imdb_id or (update_fields is not None and 'imdb_id' not in update_fields):
+        return
+    stored = TVShow.objects.filter(pk=instance.pk).values_list('imdb_id', flat=True).first() if instance.pk else None
+    if instance.imdb_id != stored:
+        from tvshows.tasks import schedule_imdb_sync
+        schedule_imdb_sync()

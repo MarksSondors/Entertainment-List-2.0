@@ -2,8 +2,10 @@ from django_q.tasks import async_task, schedule
 from .parsers import create_tvshow
 import logging
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from django.conf import settings
+from django.db.models import Q
+from django.utils import timezone
 from django_q.models import Schedule
 
 from api.services.tvshows import TVShowsService
@@ -196,12 +198,12 @@ def task_complete_hook(task):
         print(f"TV show creation failed: {task.result}")
 
 def update_ongoing_tvshows():
-    """Update information for all TV shows that are currently airing or will air soon."""
-    today = date.today()
-    
-    # Get all ongoing or upcoming TV shows
+    """Update all TV shows that are airing or will air soon, and any show without an IMDb ID."""
+    # A finished show is otherwise refreshed only by update_random_tvshows, a few a day,
+    # so an IMDb ID that TMDB listed after the import took weeks to arrive.
     ongoing_tvshows = TVShow.objects.filter(
-        status__in=['Returning Series', 'In Production', 'Planned']
+        Q(status__in=['Returning Series', 'In Production', 'Planned'])
+        | Q(imdb_id__isnull=True) | Q(imdb_id='')
     )
     
     # Log how many shows will be updated
@@ -216,6 +218,32 @@ def update_ongoing_tvshows():
             logger.error(f"Error scheduling update for TV show {tvshow.title} (ID: {tvshow.id}): {e}")
     
     return f"Scheduled updates for {ongoing_tvshows.count()} TV shows"
+
+# Not the nightly task's own function: custom_auth/apps.py looks that schedule up by func
+# with get_or_create, which raises if two rows match.
+IMDB_SYNC_FUNC = 'tvshows.tasks.sync_imdb_after_new_id'
+# Long enough for a new show's episodes to be imported, and for several new IDs to share one sync.
+IMDB_SYNC_DELAY = timedelta(minutes=5)
+
+
+def schedule_imdb_sync():
+    """Run the IMDb sync once, shortly. Does nothing when one is already waiting."""
+    if Schedule.objects.filter(func=IMDB_SYNC_FUNC).exists():
+        return
+    schedule(
+        IMDB_SYNC_FUNC,
+        name='Sync IMDb after a new ID',
+        schedule_type=Schedule.ONCE,  # django-q deletes the row once it has run
+        next_run=timezone.now() + IMDB_SYNC_DELAY,
+    )
+
+
+def sync_imdb_after_new_id():
+    """One-off run of the nightly IMDb sync: ratings, and the IMDb IDs of episodes."""
+    from custom_auth.services.imdb_ratings import sync_imdb_ratings
+
+    return sync_imdb_ratings()
+
 
 def update_random_tvshows():
     """Update information for 10 oldest updated TV shows in the database."""
