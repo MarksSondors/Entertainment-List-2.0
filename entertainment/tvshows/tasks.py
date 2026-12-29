@@ -239,8 +239,8 @@ def schedule_imdb_sync():
 
 
 def sync_imdb_after_new_id():
-    """One-off run of the nightly IMDb sync: ratings, and the IMDb IDs of episodes."""
-    from custom_auth.services.imdb_ratings import sync_imdb_ratings
+    """One-off run of the nightly IMDb sync: episode IDs from TMDB, then ratings."""
+    from custom_auth.tasks import sync_imdb_ratings
 
     return sync_imdb_ratings()
 

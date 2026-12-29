@@ -29,12 +29,6 @@ def ratings_file(rows, header=HEADER):
     return io.BytesIO(gzip.compress(body.encode()))
 
 
-def episodes_file(rows, header='tconst\tparentTconst\tseasonNumber\tepisodeNumber\n'):
-    """A gzipped TSV in IMDb's title.episode format: rows of (tconst, parent, season, episode)."""
-    body = header + ''.join('\t'.join(str(v) for v in row) + '\n' for row in rows)
-    return io.BytesIO(gzip.compress(body.encode()))
-
-
 def make_movie(tmdb_id, imdb_id, **kwargs):
     return Movie.objects.create(title=f'M{tmdb_id}', original_title=f'M{tmdb_id}', tmdb_id=tmdb_id,
                                 imdb_id=imdb_id, runtime=100, rating=7.0, **kwargs)
@@ -108,15 +102,13 @@ class SyncImdbRatingsTests(TestCase):
 
     @mock.patch('custom_auth.services.imdb_ratings.requests.get')
     def test_downloads_imdb_dataset(self, get):
-        files = {'https://datasets.imdbws.com/title.ratings.tsv.gz': ratings_file(self.rows),
-                 'https://datasets.imdbws.com/title.episode.tsv.gz': episodes_file([])}
-        responses = {url: mock.Mock(raw=body) for url, body in files.items()}
-        get.side_effect = lambda url, **kwargs: responses[url]
-        sync_imdb_ratings(min_rows=1, min_episode_rows=0)
-        self.assertEqual({c.args[0] for c in get.call_args_list}, set(files))
+        response = get.return_value
+        response.raw = ratings_file(self.rows)
+        sync_imdb_ratings(min_rows=1)
+        self.assertEqual([c.args[0] for c in get.call_args_list],
+                         ['https://datasets.imdbws.com/title.ratings.tsv.gz'])
         self.assertEqual(Movie.objects.get(pk=self.movie.pk).imdb_rating, Decimal('8.4'))
-        for response in responses.values():
-            response.close.assert_called_once()
+        response.close.assert_called_once()
 
     @mock.patch('custom_auth.services.imdb_ratings.requests.get', side_effect=requests.ConnectionError('down'))
     def test_download_failure_writes_nothing(self, _get):
@@ -132,51 +124,6 @@ class SyncImdbRatingsTests(TestCase):
         self.assertEqual(schedule.schedule_type, Schedule.DAILY)
 
 
-class EpisodeMatchTests(SimpleTestCase):
-    """Our (TMDB-numbered) episodes against IMDb's numbering."""
-
-    def imdb(self, counts):
-        return {(s, e): f'tt{s:02d}{e:03d}' for s, n in counts.items() for e in range(1, n + 1)}
-
-    def ours(self, counts):
-        return [(s, e) for s, n in counts.items() for e in range(1, n + 1)]
-
-    def test_same_numbering_matches_by_season_and_episode(self):
-        from tvshows.services.imdb_episodes import match_show
-        # one more episode listed on IMDb in season 2 (within the slack): still by number
-        result = match_show(self.ours({1: 10, 2: 8}), self.imdb({1: 10, 2: 9}))
-        self.assertEqual(len(result), 18)
-        self.assertEqual(result[(2, 8)], 'tt02008')
-
-    def test_split_seasons_match_by_position_when_totals_agree(self):
-        from tvshows.services.imdb_episodes import match_show
-        # TMDB: one season of 24; IMDb: two of 12 (common for anime)
-        result = match_show(self.ours({1: 24}), self.imdb({1: 12, 2: 12}))
-        self.assertEqual(result[(1, 12)], 'tt01012')
-        self.assertEqual(result[(1, 13)], 'tt02001')
-        self.assertEqual(result[(1, 24)], 'tt02012')
-
-    def test_numbering_that_cannot_be_lined_up_matches_only_agreeing_seasons(self):
-        from tvshows.services.imdb_episodes import match_show
-        # season 1 agrees; season 2 is 20 here and 30 on IMDb, and the totals differ too
-        result = match_show(self.ours({1: 10, 2: 20}), self.imdb({1: 10, 2: 30}))
-        self.assertEqual(set(result), {(1, e) for e in range(1, 11)})
-
-    def test_specials_and_empty_input(self):
-        from tvshows.services.imdb_episodes import match_show
-        self.assertEqual(match_show([(0, 1)], {(1, 1): 'tt1'}), {})
-        self.assertEqual(match_show([(1, 1)], {}), {})
-
-    def test_index_keeps_numbered_episodes_of_wanted_shows_only(self):
-        from tvshows.services.imdb_episodes import parse_episode_index
-        rows = [('tt1', 'tt0000010', 1, 1), ('tt2', 'tt0000010', '\\N', '\\N'), ('tt3', 'tt0000010', 0, 1),
-                ('tt4', 'tt0000099', 1, 1)]
-        index, total = parse_episode_index(episodes_file(rows), {'tt0000010'})
-        self.assertEqual((index, total), ({'tt0000010': {(1, 1): 'tt1'}}, 4))
-        with self.assertRaises(ValueError):
-            parse_episode_index(episodes_file(rows, header='a\tb\tc\td\n'), {'tt0000010'})
-
-
 def make_show(tmdb_id, imdb_id, seasons, **kwargs):
     """A TVShow with ``seasons`` = {season_number: episode_count}; returns (show, {(s, e): Episode})."""
     from tvshows.models import Episode, Season
@@ -190,61 +137,109 @@ def make_show(tmdb_id, imdb_id, seasons, **kwargs):
     return show, episodes
 
 
+class FakeTMDB:
+    """Stands in for TVShowsService. ``ids`` = {(season, episode): imdb_id}, as TMDB lists them."""
+
+    def __init__(self, ids, errors=None):
+        self.ids, self.errors, self.calls = ids, errors or {}, []
+
+    def get_show_details(self, show_id, append_to_response=None):
+        paths = append_to_response.split(',')
+        self.calls.append((show_id, len(paths)))
+        if show_id in self.errors:
+            raise self.errors[show_id]
+        data = {'id': show_id}
+        for path in paths:
+            _, season, _, episode, _ = path.split('/')
+            if (int(season), int(episode)) in self.ids:
+                data[path] = {'imdb_id': self.ids[(int(season), int(episode))]}
+        return data
+
+
 @override_settings(CACHES=LOCMEM_CACHE)
-class SyncEpisodeRatingsTests(TestCase):
+class SyncEpisodeTests(TestCase):
+    """The nightly task: episode ids from TMDB, then their ratings from IMDb's file."""
+
     def setUp(self):
-        self.show, self.eps = make_show(50, 'tt0000050', {1: 2, 2: 1})
-        self.index = [('tt5001', 'tt0000050', 1, 1), ('tt5002', 'tt0000050', 1, 2), ('tt5003', 'tt0000050', 2, 1)]
-        self.ratings = [('tt0000050', '8.0', 900), ('tt5001', '7.6', 120), ('tt5002', '9.1', 98765)]
+        self.show, self.eps = make_show(50, 'tt0000050', {0: 1, 1: 2, 2: 1})
+        self.ids = {(0, 1): 'tt5000', (1, 1): 'tt5001', (1, 2): 'tt5002', (2, 1): 'tt5003'}
+        self.ratings = [('tt0000050', '8.0', 900), ('tt5000', '6.1', 9), ('tt5001', '7.6', 120),
+                        ('tt5002', '9.1', 98765)]
 
-    def sync(self, index=None, ratings=None, min_episode_rows=1):
-        return sync_imdb_ratings(ratings_file(self.ratings if ratings is None else ratings), min_rows=1,
-                                 episodes_fileobj=episodes_file(self.index if index is None else index),
-                                 min_episode_rows=min_episode_rows)
+    def sync(self, ids=None, ratings=None, errors=None):
+        from custom_auth import tasks
+        self.tmdb = FakeTMDB(self.ids if ids is None else ids, errors)
+        body = ratings_file(self.ratings if ratings is None else ratings)
+        with mock.patch('tvshows.services.imdb_episodes.TVShowsService', return_value=self.tmdb), \
+                mock.patch('custom_auth.services.imdb_ratings.sync_imdb_ratings',
+                           lambda: sync_imdb_ratings(body, min_rows=1)):
+            return tasks.sync_imdb_ratings()
 
-    def episode(self, key):
-        return type(self.eps[key]).objects.get(pk=self.eps[key].pk)
+    def stored(self, key):
+        episode = type(self.eps[key]).objects.get(pk=self.eps[key].pk)
+        return episode.imdb_id, episode.imdb_rating, episode.imdb_votes
 
-    def test_stores_episode_id_rating_and_votes(self):
+    def test_id_from_tmdb_then_rating_for_that_id(self):
         result = self.sync()
-        first, second, third = self.episode((1, 1)), self.episode((1, 2)), self.episode((2, 1))
-        self.assertEqual((first.imdb_id, first.imdb_rating, first.imdb_votes), ('tt5001', Decimal('7.6'), 120))
-        self.assertEqual((second.imdb_rating, second.imdb_votes), (Decimal('9.1'), 98765))
-        # matched but not rated on IMDb yet: the id is stored, no rating
-        self.assertEqual((third.imdb_id, third.imdb_rating), ('tt5003', None))
+        self.assertEqual(self.stored((1, 1)), ('tt5001', Decimal('7.6'), 120))
+        self.assertEqual(self.stored((1, 2)), ('tt5002', Decimal('9.1'), 98765))
+        self.assertEqual(self.stored((0, 1)), ('tt5000', Decimal('6.1'), 9))  # specials too
+        self.assertEqual(self.stored((2, 1)), ('tt5003', None, None))  # not rated on IMDb yet
         self.assertEqual(TVShow.objects.get(pk=self.show.pk).imdb_rating, Decimal('8.0'))
-        self.assertEqual((result['episodes_matched'], result['updated_episode']), (3, 3))
+        self.assertEqual((result['episode_ids']['ids_written'], result['updated_episode']), (4, 3))
 
-    def test_unchanged_episodes_are_not_rewritten(self):
+    def test_wrong_stored_id_is_replaced_with_its_rating(self):
+        self.sync(ids={**self.ids, (1, 1): 'tt5002', (1, 2): 'tt5009'})
+        self.assertEqual(self.stored((1, 1)), ('tt5002', Decimal('9.1'), 98765))
         self.sync()
-        self.assertNotIn('updated_episode', self.sync())
+        self.assertEqual(self.stored((1, 1)), ('tt5001', Decimal('7.6'), 120))
+        # the new id has no rating: the old episode's must not stay behind
+        self.sync(ids={**self.ids, (1, 1): 'tt5008'})
+        self.assertEqual(self.stored((1, 1)), ('tt5008', None, None))
 
-    def test_rematched_episode_drops_the_old_episodes_rating(self):
+    def test_blank_or_missing_answer_keeps_the_stored_id(self):
         self.sync()
-        # IMDb renumbered: our S1E1 is now IMDb's tt5009, which has no rating yet
-        self.index[0] = ('tt5009', 'tt0000050', 1, 1)
-        self.sync()
-        first = self.episode((1, 1))
-        self.assertEqual((first.imdb_id, first.imdb_rating, first.imdb_votes), ('tt5009', None, None))
+        for ids in ({key: None for key in self.ids}, {key: '' for key in self.ids}, {}):
+            with self.subTest(ids=ids):
+                self.sync(ids=ids)
+                self.assertEqual(self.stored((1, 1)), ('tt5001', Decimal('7.6'), 120))
 
-    def test_episode_missing_from_ratings_keeps_its_rating(self):
+    def test_stored_id_that_tmdb_gives_to_another_episode_is_cleared(self):
+        self.sync()
+        self.sync(ids={**self.ids, (1, 1): None, (1, 2): 'tt5001'})
+        self.assertEqual(self.stored((1, 1)), (None, None, None))
+        self.assertEqual(self.stored((1, 2)), ('tt5001', Decimal('7.6'), 120))
+
+    def test_nothing_is_rewritten_when_nothing_changed(self):
+        self.sync()
+        result = self.sync()
+        self.assertEqual((result['episode_ids']['ids_written'], result['episode_ids']['ids_cleared']), (0, 0))
+        self.assertNotIn('updated_episode', result)
+
+    def test_rating_missing_from_the_file_is_kept(self):
         self.sync()
         self.sync(ratings=[r for r in self.ratings if r[0] != 'tt5001'])
-        self.assertEqual(self.episode((1, 1)).imdb_rating, Decimal('7.6'))
+        self.assertEqual(self.stored((1, 1)), ('tt5001', Decimal('7.6'), 120))
 
-    def test_bad_episode_file_skips_episodes_but_not_titles(self):
-        for label, fileobj in {'not gzip': io.BytesIO(b'<html>blocked</html>'),
-                               'wrong header': episodes_file(self.index, header='x\ty\tz\tw\n')}.items():
-            result = sync_imdb_ratings(ratings_file(self.ratings), min_rows=1, episodes_fileobj=fileobj,
-                                       min_episode_rows=1)
-            self.assertIn('episodes_error', result, label)
+    def test_asks_tmdb_in_batches_of_twenty(self):
+        make_show(51, None, {1: 41})
+        self.sync()
+        self.assertEqual([n for show_id, n in self.tmdb.calls if show_id == 51], [20, 20, 1])
+
+    def test_show_removed_from_tmdb_does_not_stop_the_others(self):
+        _, other = make_show(52, None, {1: 1})
+        result = self.sync(errors={50: requests.HTTPError('404')})
+        self.assertEqual(result['episode_ids']['shows_failed'], 1)
+        self.assertEqual(self.stored((1, 1))[0], None)
+        self.assertEqual(type(other[(1, 1)]).objects.get(pk=other[(1, 1)].pk).imdb_id, 'tt5001')
         self.assertEqual(TVShow.objects.get(pk=self.show.pk).imdb_rating, Decimal('8.0'))
-        self.assertIsNone(self.episode((1, 1)).imdb_rating)
 
-    def test_short_episode_file_skips_episodes(self):
-        result = self.sync(min_episode_rows=1000)
-        self.assertIn('episodes_error', result)
-        self.assertIsNone(self.episode((1, 1)).imdb_id)
+    def test_tmdb_down_stops_asking_but_ratings_still_sync(self):
+        make_show(53, None, {1: 1})
+        result = self.sync(errors={50: requests.ConnectionError('down'), 53: requests.ConnectionError('down')})
+        self.assertIn('error', result['episode_ids'])
+        self.assertEqual(len(self.tmdb.calls), 1)
+        self.assertEqual(TVShow.objects.get(pk=self.show.pk).imdb_rating, Decimal('8.0'))
 
 
 @override_settings(CACHES=LOCMEM_CACHE, SECURE_SSL_REDIRECT=False)

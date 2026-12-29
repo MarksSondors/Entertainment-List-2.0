@@ -327,10 +327,16 @@ def import_imdb_data(user_id, items):
 
 
 def sync_imdb_ratings():
-    """Daily: store IMDb's public rating and vote count on every movie and show (IMDb dataset)."""
+    """Daily: every episode's IMDb id from TMDB, then IMDb's ratings for movies, shows and episodes."""
     from custom_auth.services.imdb_ratings import sync_imdb_ratings as run
+    from tvshows.services.imdb_episodes import refresh_episode_imdb_ids
 
-    return run()
+    try:
+        episode_ids = refresh_episode_imdb_ids()
+    except Exception as exc:  # the ratings of titles that already have an id must still update
+        logger.exception("Episode IMDb ids were not refreshed")
+        episode_ids = {'error': str(exc)}
+    return {**run(), 'episode_ids': episode_ids}
 
 
 def clear_expired_sessions():

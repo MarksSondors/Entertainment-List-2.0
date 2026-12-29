@@ -201,8 +201,8 @@ class Episode(models.Model):
     tmdb_id = models.IntegerField(blank=True, null=True)
     tvdb_id = models.IntegerField(blank=True, null=True)
 
-    # IMDb's episode id and public rating, refreshed daily from IMDb's datasets
-    # (custom_auth/services/imdb_ratings.py, matched in tvshows/services/imdb_episodes.py)
+    # Refreshed daily: the id from TMDB (tvshows/services/imdb_episodes.py), then IMDb's public
+    # rating for that id from IMDb's dataset (custom_auth/services/imdb_ratings.py)
     imdb_id = models.CharField(max_length=20, blank=True, null=True)
     imdb_rating = models.DecimalField(max_digits=3, decimal_places=1, blank=True, null=True)
     imdb_votes = models.PositiveIntegerField(blank=True, null=True)

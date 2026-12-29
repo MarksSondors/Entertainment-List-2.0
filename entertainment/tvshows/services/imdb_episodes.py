@@ -1,79 +1,81 @@
-"""Which IMDb episode is which of our (TMDB-numbered) episodes.
+"""IMDb ids of episodes, taken from TMDB's ``external_ids``.
 
-Source: IMDb's ``title.episode.tsv.gz`` (https://datasets.imdbws.com/, no key, regenerated daily,
-about 9M rows): ``tconst, parentTconst, seasonNumber, episodeNumber``. Its numbers are IMDb's, and
-TMDB numbers some shows differently: anime is often one long season on one site and several
-seasons on the other, and a season can differ by an extra special or a split double episode.
-A wrong match puts another episode's rating on a cell, so a season is matched only when the two
-sites agree closely enough:
-
-* every season within ``SEASON_SLACK`` episodes of IMDb's count: match by (season, episode);
-* seasons numbered differently but the show's totals within ``SEASON_SLACK``: match by
-  position in the whole run (S1E1, S1E2, ... counted across seasons);
-* otherwise: match only the seasons within ``SEASON_SLACK``; leave the rest unmatched.
-
-Specials (season 0) and IMDb episodes without a season or episode number are never matched.
-IMDb licenses the datasets for personal, non-commercial use only.
+TMDB is the only source. Our episodes use TMDB's numbering, so its answer for S1E30 is about our
+S1E30 even when IMDb splits that show into seasons differently or lists it as separate shows.
 """
 from __future__ import annotations
 
-import gzip
-from collections import Counter
+import logging
+from collections import defaultdict
 
-EPISODES_URL = 'https://datasets.imdbws.com/title.episode.tsv.gz'
-HEADER = ['tconst', 'parentTconst', 'seasonNumber', 'episodeNumber']
-# The real file has ~9M rows. Far fewer means a truncated or wrong file, not real data.
-MIN_ROWS = 1_000_000
-# How many episodes a season may differ by and still be matched by number: covers a season
-# where one site already lists the next episodes and the other does not yet.
-SEASON_SLACK = 2
+import requests
 
-Key = tuple[int, int]  # (season_number, episode_number)
+from api.services.tvshows import TVShowsService
+
+logger = logging.getLogger(__name__)
+
+# TMDB answers at most this many appended sub-requests per call.
+BATCH = 20
 
 
-def parse_episode_index(fileobj, show_ids: set[str]) -> tuple[dict[str, dict[Key, str]], int]:
-    """Read the gzipped TSV: ``({show imdb_id: {(season, episode): episode imdb_id}}, total_rows)``.
+def _tmdb_ids(service, show_tmdb_id: int, episodes: list) -> dict:
+    """``{Episode: imdb_id, or '' when TMDB lists none}``, for the episodes TMDB answered about."""
+    answers = {}
+    for start in range(0, len(episodes), BATCH):
+        paths = {f'season/{e.season.season_number}/episode/{e.episode_number}/external_ids': e
+                 for e in episodes[start:start + BATCH]}
+        data = service.get_show_details(show_tmdb_id, append_to_response=','.join(paths)) or {}
+        for path, episode in paths.items():
+            if path in data:
+                answers[episode] = (data[path].get('imdb_id') or '').strip()
+    return answers
 
-    Only rows whose parent is in ``show_ids`` are kept, and only numbered regular episodes.
+
+def refresh_episode_imdb_ids() -> dict:
+    """Store TMDB's IMDb id on every episode, specials included.
+
+    A blank answer keeps the stored id, unless TMDB gives that id to another episode of the show.
+    An episode whose id changes loses its rating, which belonged to the old id; the ratings sync
+    that runs next fills in the right one.
     """
-    found: dict[str, dict[Key, str]] = {}
-    rows = 0
-    with gzip.open(fileobj, 'rt', encoding='utf-8', newline='') as text:
-        header = next(text, '').rstrip('\r\n').split('\t')
-        if header[:4] != HEADER:
-            raise ValueError(f'unexpected header {header!r}')
-        for line in text:
-            rows += 1
-            parts = line.rstrip('\r\n').split('\t')
-            if len(parts) < 4 or parts[1] not in show_ids:
+    from tvshows.models import Episode
+
+    by_show = defaultdict(list)
+    for episode in (Episode.objects.select_related('season__show')
+                    .order_by('season__show_id', 'season__season_number', 'episode_number')
+                    .only('id', 'episode_number', 'imdb_id', 'season__season_number', 'season__show__tmdb_id')):
+        by_show[episode.season.show.tmdb_id].append(episode)
+
+    service = TVShowsService()
+    result = {'shows': len(by_show), 'ids_written': 0, 'ids_cleared': 0, 'shows_failed': 0}
+    for show_tmdb_id, episodes in by_show.items():
+        try:
+            answers = _tmdb_ids(service, show_tmdb_id, episodes)
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            # The service has already retried. With TMDB down, every other show would wait as long.
+            logger.warning('Episode IMDb ids: stopped, TMDB is unreachable: %s', exc)
+            result['error'] = str(exc)
+            break
+        except requests.RequestException as exc:  # e.g. a 404 for a show TMDB removed
+            logger.warning('Episode IMDb ids: skipped TMDB show %s: %s', show_tmdb_id, exc)
+            result['shows_failed'] += 1
+            continue
+
+        listed = {imdb_id for imdb_id in answers.values() if imdb_id}
+        changed = []
+        for episode, imdb_id in answers.items():
+            if imdb_id and imdb_id != episode.imdb_id:
+                episode.imdb_id = imdb_id
+                result['ids_written'] += 1
+            elif not imdb_id and episode.imdb_id in listed:
+                episode.imdb_id = None
+                result['ids_cleared'] += 1
+            else:
                 continue
-            try:
-                season, episode = int(parts[2]), int(parts[3])
-            except ValueError:  # '\N': no season or episode number on IMDb
-                continue
-            if season > 0 and episode > 0:
-                found.setdefault(parts[1], {})[(season, episode)] = parts[0]
-    return found, rows
-
-
-def _close(a: int, b: int) -> bool:
-    return abs(a - b) <= SEASON_SLACK
-
-
-def match_show(ours: list[Key], imdb: dict[Key, str]) -> dict[Key, str]:
-    """Map our regular episodes ``(season, episode)`` to IMDb episode ids, by the rules above."""
-    ours = sorted(k for k in set(ours) if k[0] > 0)
-    if not ours or not imdb:
-        return {}
-    our_counts = Counter(s for s, _ in ours)
-    imdb_counts = Counter(s for s, _ in imdb)
-
-    good = {s for s in our_counts if imdb_counts.get(s) and _close(our_counts[s], imdb_counts[s])}
-    if len(good) == len(our_counts):
-        return {k: imdb[k] for k in ours if k in imdb}
-
-    if _close(len(ours), len(imdb)):
-        theirs = sorted(imdb)
-        return {k: imdb[t] for k, t in zip(ours, theirs)}
-
-    return {k: imdb[k] for k in ours if k[0] in good and k in imdb}
+            episode.imdb_rating = episode.imdb_votes = episode.imdb_rating_updated = None
+            changed.append(episode)
+        if changed:
+            Episode.objects.bulk_update(
+                changed, ['imdb_id', 'imdb_rating', 'imdb_votes', 'imdb_rating_updated'], batch_size=500)
+    logger.info('Episode IMDb ids: %s', result)
+    return result

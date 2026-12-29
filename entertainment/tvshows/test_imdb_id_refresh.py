@@ -13,7 +13,7 @@ from django.test import TestCase, override_settings
 from django_q.models import Schedule
 
 from custom_auth.apps import _setup_custom_auth_schedules
-from custom_auth.test_imdb_ratings import episodes_file, make_show, ratings_file
+from custom_auth.test_imdb_ratings import FakeTMDB, make_show, ratings_file
 from tvshows.models import TVShow
 from tvshows.tasks import update_ongoing_tvshows, update_single_tvshow
 
@@ -107,10 +107,11 @@ class NewIdQueuesSyncTests(TestCase):
         from custom_auth.services import imdb_ratings
         real_sync = imdb_ratings.sync_imdb_ratings
         module, func = pending.func.rsplit('.', 1)
-        with patch('custom_auth.services.imdb_ratings.sync_imdb_ratings', lambda: real_sync(
-                ratings_file([('tt0000060', '8.7', 4842), ('tt6001', '8.1', 50)]), min_rows=1,
-                episodes_fileobj=episodes_file([('tt6001', 'tt0000060', 1, 1), ('tt6002', 'tt0000060', 1, 2)]),
-                min_episode_rows=1)):
+        tmdb = FakeTMDB({(1, 1): 'tt6001', (1, 2): 'tt6002'})
+        ratings = ratings_file([('tt0000060', '8.7', 4842), ('tt6001', '8.1', 50)])
+        with patch('tvshows.services.imdb_episodes.TVShowsService', return_value=tmdb), \
+                patch('custom_auth.services.imdb_ratings.sync_imdb_ratings',
+                      lambda: real_sync(ratings, min_rows=1)):
             getattr(__import__(module, fromlist=[func]), func)()
 
         self.show.refresh_from_db()
