@@ -1,0 +1,28 @@
+{% load static tz %}
+{# Data: recap/services.py discover(). Styles: .el-rc-*. The wrapper and its tearing come with the recap's own files. #}
+{% if recap %}
+{% if recap.state == 'watched' %}
+{% include 'recap/_row.html' with note=recap.texts.row %}
+{% else %}
+<section class="window el-rc" aria-labelledby="rcTitle">
+  <div class="title-bar"><h2 class="title-bar-text" id="rcTitle">{{ recap.recap.name }}</h2></div>
+  <div class="window-body">
+    <div class="el-rc-well" data-recap-wrap="{{ recap.wrap }}" data-href="{{ recap.url }}"><p class="el-rc-tag"><b>{{ recap.recap.name }}</b>{% if recap.state == 'open' %}{{ recap.texts.tag }}{% else %}{{ recap.texts.tag_soon }}{% endif %}</p></div>
+    <div class="el-rc-foot">
+      {% if recap.state == 'open' %}<p>{{ recap.texts.ready }}</p><a class="el-btn" href="{{ recap.url }}" data-recap-open>Open</a>
+      {% else %}<p>Opens {{ recap.recap.opens_at|localtime|date:"j F" }} at {{ recap.recap.opens_at|localtime|date:"H:i" }}.</p>{% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% if recap.found %}{% with b=recap.found %}
+<div class="el-dlg-backdrop" id="recapFound" data-event="{% url 'recap_event' b.year %}" hidden>
+  <div class="window el-dlg" role="dialog" aria-modal="true" aria-labelledby="rcFoundTitle">
+    <div class="title-bar"><div class="title-bar-text el-dlg-title-text" id="rcFoundTitle">Found New Hardware</div><div class="title-bar-controls"><button type="button" aria-label="Close" data-recap-shut></button></div></div>
+    <div class="window-body el-dlg-body"><div class="el-rc-found">{% include 'recap/_badge.html' %}<p><b>{{ b.name }} badge</b>It has been installed on your profile.</p></div></div>
+    <div class="el-dlg-foot"><button type="button" class="el-dlg-btn el-dlg-btn-primary" data-recap-card="{{ b.card }}" data-recap-shut>Show me</button><button type="button" class="el-dlg-btn" data-recap-shut>Close</button></div>
+  </div>
+</div>
+{% endwith %}{% endif %}
+<script src="{% static 'js/el-recap.js' %}" defer></script>
+{% endif %}

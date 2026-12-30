@@ -73,7 +73,9 @@ def discover_page(request):
             is_active=True
         ).exists()
     
+    from recap import services as recap_services
     context = {
+        'recap': recap_services.discover(request.user),
         'community_pick': community_pick_data,
         'has_push_subscription': has_push_subscription,
         # Only people who have rated something can move a group pick.
@@ -799,7 +801,8 @@ def profile_page(request, username=None):
     """
     from custom_auth.services.profile_page import build_profile
     user = get_object_or_404(CustomUser, username=username) if username else request.user
-    return render(request, 'profile_page.html', {'p': build_profile(user, request.user)})
+    from recap.services import badge
+    return render(request, 'profile_page.html', {'p': build_profile(user, request.user), 'badge': badge(user, request.user)})
 
 @login_required
 def watchlist_page(request):
@@ -3251,6 +3254,7 @@ def api_people_by_category(request):
 
 @login_required
 def statistics_page(request):
+    from recap.services import statistics_row
     from .services.statistics import get_all_stats
 
     tabs = get_all_stats(request.user)['tabs']
@@ -3272,6 +3276,7 @@ def statistics_page(request):
         'tab': tab,
         'year': year,
         'period': period,
+        'recap': statistics_row(request.user, year),
     })
 
 @login_required

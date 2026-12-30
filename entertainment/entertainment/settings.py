@@ -83,6 +83,7 @@ INSTALLED_APPS = [
     'notifications',  # Push notifications
     'stremio',  # Stremio addon
     'explorer',  # File-explorer style unified browser
+    'recap',  # Yearly recap (Kebab 2026)
 ]
 
 # Add debug apps only in DEBUG mode
@@ -255,6 +256,8 @@ USE_TZ = True
 MEDIA_URL = 'media/'
 
 MEDIA_ROOT = BASE_DIR / 'media'
+# Yearly recap packages. Not under media/, which nginx serves to anyone: these need a login.
+RECAP_ROOT = BASE_DIR / 'data' / 'recap'
 
 
 # Static files (CSS, JavaScript, Images)

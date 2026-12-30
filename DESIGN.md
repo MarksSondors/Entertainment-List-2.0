@@ -556,6 +556,7 @@ rounding). A rounded shape is a deliberate exception, such as a status dot, neve
 | Profile | yes: `el-pf-*` component, tabs and chips from the shared set, no `<style>` block, no inline style |
 | Settings | yes: `el-set-*` component, shared checkbox, field, alert and status bar, no `<style>` block, no inline style |
 | Statistics | yes: `el-st-*` component, tabs from the shared set, no `<style>` block, no inline style, no chart library |
+| Yearly recap | the site's own pages: `el-rc-*` component, no `<style>` block. The recap itself (`/kebab/<year>/`) is a package of its own with its own look, installed on the server by `recap_install` and kept out of this repo |
 | Explorer | no dark mode |
 
 Measured findings and their status are kept with the agent tooling, in the

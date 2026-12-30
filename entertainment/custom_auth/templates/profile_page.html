@@ -19,6 +19,7 @@
             <p class="el-pf-status"><i class="el-pf-dot{% if p.online %} is-online{% endif %}" aria-hidden="true"></i>{{ p.status }}</p>
             {% if p.first %}<p class="el-pf-since">Rating since {{ p.first|date:"F Y" }}</p>{% endif %}
           </div>
+          {% if badge %}{% include 'recap/_badge.html' with b=badge %}{% endif %}
         </header>
         {% if p.me %}
         <div class="el-pf-actions">
@@ -117,4 +118,5 @@
 {% endif %}
 <script src="{% static 'js/el-tabs.js' %}" defer></script>
 <script src="{% static 'js/el-profile.js' %}" defer></script>
+{% if badge %}<script src="{% static 'js/el-recap.js' %}" defer></script>{% endif %}
 {% endblock %}

@@ -13,6 +13,7 @@
     
     <!-- Default Content (when not searching) -->    
     <div class="default-content" id="defaultContent">
+        {% include "recap/_discover.html" %}
         <!-- Notification Alert for users without push notifications -->
         {% if user.is_authenticated and not has_push_subscription %}
         <div class="window el-notify">

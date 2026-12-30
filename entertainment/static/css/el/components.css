@@ -3220,6 +3220,62 @@ a.el-st-row:focus-visible { color: #ffffff; background-color: var(--el-selection
   .el-st-cols { height: 120px; }
 }
 
+/* ---------- Yearly recap (recap/templates/recap/, js/el-recap.js) ----------
+   .el-rc        Discover's window: the wrapped recap on dark blue, a line of text and Open.
+                 canvas.el-rc-foil and .el-rc-bit are drawn by the recap's own wrap.js
+   .el-rc-row    one row back into it, on Discover once watched and in Statistics for its year
+   .el-rc-badge  the yearly badge: 36px pixel art shown at 72, steam in two frames */
+.window.el-rc { margin: 12px 0; }
+.el-rc h2.title-bar-text { margin: 0; line-height: inherit; }
+.el-page-discover .el-rc > .window-body { margin: 0; padding: 8px; }
+.el-rc-well { position: relative; height: 128px; overflow: hidden; background: linear-gradient(180deg, #00004a, #0000a8); box-shadow: inset 1px 1px 0 var(--el-shadow), inset -1px -1px 0 var(--el-highlight); }
+.el-rc-well[data-href] { cursor: pointer; }
+.el-rc-foil { position: absolute; left: 50%; top: 50%; width: 80px; height: 188px; margin: -94px 0 0 -40px; transform: rotate(84deg); }
+.el-rc-foil canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.el-rc-tag { position: absolute; left: 50%; top: 50%; z-index: 1; margin: 0; transform: translate(-62%, -50%) rotate(-6deg); padding: 3px 8px; background: #ffffe1; border: 1px solid #000; color: #000; text-align: center; font-size: 12px; line-height: 14px; white-space: nowrap; }
+.el-rc-tag b { display: block; font-size: 14px; line-height: 17px; color: #c00000; }
+.el-rc-bit { position: absolute; left: 0; top: 0; width: 8px; height: 6px; background: #dfdfdf; border: 1px solid; border-color: #fff #808080 #808080 #fff; }
+.el-rc-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.el-rc-foot p { flex: 1; margin: 0; font-size: 13px; line-height: 17px; }
+.el-page-discover .el-rc-foot .el-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; min-height: 36px; padding: 0 18px; font-weight: 700; text-decoration: none; }
+.el-page-discover .el-rc-foot .el-btn:hover { opacity: 1; }
+.el-page-discover .el-rc-foot .el-btn:active { padding: 1px 17px 0 19px; }
+
+.el-rc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 12px 0;
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--el-text);
+  text-decoration: none;
+  background: var(--el-face);
+  box-shadow: inset -1px -1px 0 var(--el-edge), inset 1px 1px 0 var(--el-highlight), inset -2px -2px 0 var(--el-shadow), inset 2px 2px 0 var(--el-face-light);
+}
+.el-rc-row:hover { color: var(--el-text); background: var(--el-face-light); }
+.el-rc-row:focus-visible { outline: 1px dotted var(--el-text); outline-offset: -5px; }
+.el-st .el-rc-row { margin: 0 0 10px; }
+.el-rc-row img { height: 32px; width: auto; image-rendering: pixelated; border: none !important; box-shadow: none !important; }
+.el-rc-text { flex: 1; min-width: 0; }
+.el-rc-text b { display: block; line-height: 17px; }
+.el-rc-text small { display: block; font-size: 12px; line-height: 15px; color: var(--el-muted); }
+.el-rc-go { color: var(--el-link); white-space: nowrap; }
+
+.el-rc-badge { position: relative; display: block; flex: 0 0 auto; width: 72px; height: 72px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.el-rc-badge, button.el-rc-badge:hover, button.el-rc-badge:active, button.el-rc-badge:focus { min-width: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+.el-rc-badge img { display: block; width: 72px; height: 72px; max-width: none; image-rendering: pixelated; border: none !important; box-shadow: none !important; pointer-events: none; }
+.el-rc-badge i { position: absolute; left: 0; right: 0; top: -4px; height: 24px; background-size: 144px 24px; image-rendering: pixelated; pointer-events: none; animation: el-rc-steam 1.1s steps(2) infinite; }
+@keyframes el-rc-steam { to { background-position: -144px 0; } }
+.el-rc-badge:active img { transform: translate(1px, 1px); }
+.el-rc-badge:focus-visible { outline: 1px dotted var(--el-text) !important; outline-offset: 2px; }
+.el-pf-head .el-pf-who { flex: 1 1 auto; }
+.el-rc-found { display: flex; align-items: center; gap: 14px; font-size: 13px; line-height: 18px; }
+.el-rc-found p { margin: 0; }
+.el-rc-found b { display: block; }
+@media (prefers-reduced-motion: reduce) { .el-rc-badge i { animation: none; } }
+
 /* ---------- Discover's windows (keep this block last) ----------
    Discover's windows and dialogs: palette face and text (98.css sets #222), 12px body
    padding, links in the text colour, and the sign-in page's status bar (.el-status-bar;

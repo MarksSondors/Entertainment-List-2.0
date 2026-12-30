@@ -108,6 +108,7 @@ urlpatterns = [
     path('api/notifications/', include('notifications.urls')),
     path('stremio/', include('stremio.urls')),
     path('explorer/', include('explorer.urls')),
+    path('kebab/', include('recap.urls')),
     
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),    path('api/schema/swagger-ui/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('api/schema/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),    path('favicon.ico', RedirectView.as_view(url=staticfiles_storage.url('favicon/favicon.ico'))),

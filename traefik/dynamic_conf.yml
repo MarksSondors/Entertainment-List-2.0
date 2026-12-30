@@ -239,11 +239,12 @@ http:
           script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://www.tiktok.com https://*.ttwstatic.com;
           style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://*.ttwstatic.com;
           font-src 'self' data: https://unpkg.com https://*.ttwstatic.com;
+          media-src 'self' blob:;
           connect-src 'self' https://www.tiktok.com https://*.tiktokcdn.com https://*.ttwstatic.com;
           frame-src 'self' https://www.youtube.com https://www.tiktok.com https://*.tiktokcdn.com
         permissionsPolicy: >-
-          accelerometer=(), autoplay=(), camera=(), display-capture=(),
-          geolocation=(), gyroscope=(), magnetometer=(), microphone=(),
+          accelerometer=(self), autoplay=(self), camera=(), display-capture=(),
+          geolocation=(), gyroscope=(self), magnetometer=(), microphone=(),
           midi=(), payment=(), usb=()
         customResponseHeaders:
           # Private site: no search index, cache, snippet, image index or AI use.

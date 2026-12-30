@@ -27,3 +27,5 @@ media/
 staticfiles/
 .git/
 .gitignore
+# yearly recap packages: installed on the server, never part of the image
+data/recap/

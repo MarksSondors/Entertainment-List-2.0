@@ -23,6 +23,7 @@
           {% for y in tab.years %}<a class="el-st-year" href="?media={{ tab.key }}&amp;year={{ y }}"{% if year == y|stringformat:"s" %} aria-current="page"{% endif %}>{{ y }}</a>{% endfor %}
         </nav>
 
+        {% if recap %}{% include 'recap/_row.html' with note=recap.texts.row %}{% endif %}
         <dl class="el-st-sum">
           <div class="el-st-fact"><dt>{{ many|capfirst }}</dt><dd>{{ p.titles }}</dd>{% if p.vs %}<span class="el-st-vs">{{ p.vs.titles }} vs {{ p.vs.year }}</span>{% endif %}</div>
           {% if p.hours is not None %}<div class="el-st-fact"><dt>Hours</dt><dd>{{ p.hours }}</dd>{% if p.vs.hours %}<span class="el-st-vs">{{ p.vs.hours }} vs {{ p.vs.year }}</span>{% endif %}</div>{% endif %}
