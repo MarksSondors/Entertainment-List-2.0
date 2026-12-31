@@ -47,7 +47,7 @@ class Command(BaseCommand):
         unknown = sorted({*m['people'], *(preview or [])} - set(users))
         if unknown:
             raise CommandError(f'No such user: {", ".join(unknown)}')
-        when = {k: parse_datetime(m[k]) if m.get(k) else None for k in ('opens_at', 'teaser_at', 'row_until', 'window_until', 'remind_at')}
+        when = {k: parse_datetime(m[k]) if m.get(k) else None for k in ('opens_at', 'teaser_at', 'announce_at', 'row_until', 'window_until', 'remind_at')}
 
         with transaction.atomic():
             what = {'name': m['name'], 'version': version, 'texts': m['texts'], 'watchable': m['watchable']}

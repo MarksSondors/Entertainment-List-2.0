@@ -28,6 +28,15 @@
     const link = document.querySelector('[data-recap-open]');
     script(well.dataset.recapWrap).then(() => {
       const wrap = window.recapWrap(well);
+      if (!well.dataset.href) {
+        // still closed: it only shakes
+        const foil = well.querySelector('.el-rc-foil');
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        well.addEventListener('click', () => {
+          if (!still) foil.animate([84, 89, 79, 88, 80, 84].map((a) => ({ transform: `rotate(${a}deg)` })), 420);
+        });
+        return;
+      }
       let busy = false;
       const open = (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -41,6 +50,18 @@
     }).catch(() => {});
     // back from the recap by the phone's back button: the torn wrapper would still be lying there
     window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });
+  }
+
+  // ---- the opening, for a page that was left open: reload when it is time and someone is looking
+  if (well && well.dataset.recapLeft) {
+    const at = Date.now() + Number(well.dataset.recapLeft) * 1000;
+    const check = () => {
+      if (Date.now() < at || document.hidden || !well.offsetParent) return;   // no offsetParent: search results are up
+      window.clearInterval(timer);
+      window.location.reload();
+    };
+    const timer = window.setInterval(check, 5000);
+    document.addEventListener('visibilitychange', check);
   }
 
   // ---- a badge opens its owner's card

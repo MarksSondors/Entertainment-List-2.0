@@ -98,7 +98,11 @@ class RecapTests(Package, TestCase):
 
     def test_after_opening_everyone_gets_the_group_and_only_their_own_deck(self):
         self.write()
-        self.open_now(self.install(preview=['ann']))
+        recap = self.install(preview=['ann'])
+        # an early viewer gets the same decks as after the opening
+        self.assertEqual([self.file(self.ann, 'deck-ann.json'), self.file(self.ann, 'deck-group.json'), self.file(self.ann, 'deck-bob.json')], [200, 200, 404])
+        self.assertNotIn('deck-bob', self.get(self.ann, 'recap_page', 2026).content.decode())
+        self.open_now(recap)
         for user, own, other in ((self.ann, 'deck-ann.json', 'deck-bob.json'), (self.bob, 'deck-bob.json', 'deck-ann.json')):
             self.assertEqual([self.file(user, own), self.file(user, 'deck-group.json'), self.file(user, other)], [200, 200, 404])
         page = self.get(self.cat, 'recap_page', 2026).content.decode()
@@ -160,13 +164,31 @@ class RecapTests(Package, TestCase):
         self.post('recap_event', event='badge')
         self.assertNotIn('Found New Hardware', self.client.get(reverse('discover_page')).content.decode())
 
-    def test_teaser_only_when_it_is_set_and_without_locked_files(self):
+    def test_teaser_shows_the_wrapper_and_nothing_else(self):
         self.write(teaser_at=(timezone.now() - HOUR).isoformat())
         self.install()
         html = self.get(self.bob, 'discover_page').content.decode()
         self.assertIn('Not yet.', html)
-        self.assertNotIn('/kebab/2026/f/', html)
+        self.assertEqual(html.count('/kebab/2026/f/'), 1)
+        self.assertRegex(html, r'data-recap-left="3\d\d\d"')
         self.assertNotIn('data-recap-open', html)
+        self.assertNotIn('data-href="/kebab', html)
+        self.assertEqual(self.file(self.bob, 'wrap.js'), 200)
+        for name in ('icon.png', 'card.js', 'deck-bob.json', 'deck-group.json', 'badge-bob.png'):
+            self.assertEqual(self.file(self.bob, name), 404, name)
+        self.assertEqual(self.get(self.bob, 'recap_page', 2026).status_code, 404)
+
+    def test_no_teaser_no_wrapper(self):
+        self.write()
+        self.install()
+        self.assertEqual(self.file(self.bob, 'wrap.js'), 404)
+
+    def test_the_notification_can_go_out_after_the_opening(self):
+        later = timezone.now() + 15 * HOUR
+        self.write(announce_at=later.isoformat())
+        recap = self.install()
+        self.assertEqual(Schedule.objects.get(name='Recap 2026: announce').next_run, later)
+        self.assertLess(recap.opens_at, later)
 
     def test_discover_forgets_it_in_the_end(self):
         self.write()

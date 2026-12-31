@@ -1,4 +1,4 @@
-{% load static tz %}
+{% load static tz l10n %}
 {# Data: recap/services.py discover(). Styles: .el-rc-*. The wrapper and its tearing come with the recap's own files. #}
 {% if recap %}
 {% if recap.state == 'watched' %}
@@ -7,7 +7,7 @@
 <section class="window el-rc" aria-labelledby="rcTitle">
   <div class="title-bar"><h2 class="title-bar-text" id="rcTitle">{{ recap.recap.name }}</h2></div>
   <div class="window-body">
-    <div class="el-rc-well" data-recap-wrap="{{ recap.wrap }}" data-href="{{ recap.url }}"><p class="el-rc-tag"><b>{{ recap.recap.name }}</b>{% if recap.state == 'open' %}{{ recap.texts.tag }}{% else %}{{ recap.texts.tag_soon }}{% endif %}</p></div>
+    <div class="el-rc-well" data-recap-wrap="{{ recap.wrap }}"{% if recap.state == 'open' %} data-href="{{ recap.url }}"{% else %} data-recap-left="{{ recap.left|unlocalize }}"{% endif %}><p class="el-rc-tag"><b>{{ recap.recap.name }}</b>{% if recap.state == 'open' %}{{ recap.texts.tag }}{% else %}{{ recap.texts.tag_soon }}{% endif %}</p></div>
     <div class="el-rc-foot">
       {% if recap.state == 'open' %}<p>{{ recap.texts.ready }}</p><a class="el-btn" href="{{ recap.url }}" data-recap-open>Open</a>
       {% else %}<p>Opens {{ recap.recap.opens_at|localtime|date:"j F" }} at {{ recap.recap.opens_at|localtime|date:"H:i" }}.</p>{% endif %}

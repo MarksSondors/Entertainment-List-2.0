@@ -6,7 +6,7 @@ from .services import schedule_pushes
 
 @admin.register(Recap)
 class RecapAdmin(admin.ModelAdmin):
-    list_display = ('name', 'year', 'opens_at', 'version', 'announced_at', 'reminded_at')
+    list_display = ('name', 'year', 'opens_at', 'announce_at', 'version', 'announced_at', 'reminded_at')
     filter_horizontal = ('previewers',)
 
     def save_model(self, request, obj, form, change):

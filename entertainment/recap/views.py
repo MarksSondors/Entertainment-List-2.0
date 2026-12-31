@@ -42,10 +42,8 @@ def _path(recap, name, version=None):
 
 
 def _decks(recap, user):
-    """[(name on the log-on screen, file)]: your own and the group's. Before the opening, previewers get all of them."""
-    entries = recap.entries.exclude(deck='').select_related('user').order_by('pk')
-    if recap.is_open:
-        entries = entries.filter(user=user)
+    """[(name on the log-on screen, file)]: your own and the group's. Nobody gets another person's, previewers included."""
+    entries = recap.entries.exclude(deck='').select_related('user').filter(user=user)
     return [(e.user.username, e.deck) for e in entries] + [('Everyone', GROUP)]
 
 
@@ -77,7 +75,9 @@ def recap_page(request, year):
 @login_required
 @require_GET
 def recap_file(request, year, version, name):
-    recap = _visible(request.user, year)
+    recap = get_object_or_404(Recap, year=year)
+    if not (name == 'wrap.js' and services.is_teased(recap)):
+        recap = _visible(request.user, year)
     if name in ('deck.html', 'manifest.json'):
         raise Http404
     if name.startswith('deck-') and name not in {f for _, f in _decks(recap, request.user)}:

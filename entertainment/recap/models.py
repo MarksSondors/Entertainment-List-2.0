@@ -19,6 +19,7 @@ class Recap(models.Model):
     teaser_at = models.DateTimeField(null=True, blank=True, help_text='Discover announces the opening from here on; empty: no announcement')
     row_until = models.DateTimeField(help_text='People who watched it keep a row on Discover until then')
     window_until = models.DateTimeField(help_text='People who did not keep the window until then')
+    announce_at = models.DateTimeField(null=True, blank=True, help_text='When the notification goes out; empty: at the opening')
     remind_at = models.DateTimeField(null=True, blank=True)
     texts = models.JSONField(default=dict, blank=True)
     watchable = models.JSONField(default=dict, blank=True, help_text='Title key in the deck -> name; what its + buttons may add')

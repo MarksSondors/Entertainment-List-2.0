@@ -12,6 +12,11 @@ def can_see(recap, user):
     return recap.is_open or recap.previewers.filter(pk=user.pk).exists()
 
 
+def is_teased(recap):
+    """Closed, but Discover already shows it wrapped."""
+    return bool(recap.teaser_at) and timezone.now() >= recap.teaser_at and not recap.is_open
+
+
 def entry_for(recap, user):
     return RecapEntry.objects.get_or_create(recap=recap, user=user)[0]
 
@@ -29,8 +34,9 @@ def discover(user):
     out = {'recap': recap, 'url': reverse('recap_page', args=[recap.year]), 'wrap': file_url(recap, 'wrap.js'),
            'icon': file_url(recap, 'icon.png'), 'texts': recap.texts}
     if not can_see(recap, user):
-        # the files are locked until it opens, so the announcement goes without the picture
-        return {**out, 'state': 'soon', 'wrap': '', 'icon': ''} if recap.teaser_at and now >= recap.teaser_at else None
+        # the wrapper is the one file that is not locked. The page reloads itself at the opening, so it is told how long that is
+        left = int((recap.opens_at - now).total_seconds()) + 1
+        return {**out, 'state': 'soon', 'url': '', 'icon': '', 'left': left} if is_teased(recap) else None
     entry = RecapEntry.objects.filter(recap=recap, user=user).first()
     if not entry or not entry.since_opening('finished_at'):
         return {**out, 'state': 'open'}
@@ -62,9 +68,9 @@ def statistics_row(user, year):
 
 
 def schedule_pushes(recap):
-    """One announcement at the opening and one reminder. Called again whenever the times change."""
+    """One announcement and one reminder. Called again whenever the times change."""
     from django_q.models import Schedule
-    for what, at, done in (('announce', recap.opens_at, recap.announced_at), ('remind', recap.remind_at, recap.reminded_at)):
+    for what, at, done in (('announce', recap.announce_at or recap.opens_at, recap.announced_at), ('remind', recap.remind_at, recap.reminded_at)):
         name = f'Recap {recap.year}: {what}'
         Schedule.objects.filter(name=name).delete()
         if at and not done:
